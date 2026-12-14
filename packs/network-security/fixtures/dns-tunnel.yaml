@@ -1,0 +1,17 @@
+id: dns-tunnel
+description: "SYNTHETIC. 10.0.0.11 issues 240 DNS queries with 60+ character encoded labels under t.tunnel-exfil.example, one every 5 s, 05:00-05:20."
+data: synthetic
+generator: {name: sfd-packs-network-v1, seed: 103, scenario: dns-tunnel}
+format: raw
+tenant: fixture
+inputs:
+  - file: dns-tunnel.conn.jsonl
+    source_id: zeek-conn
+    mapping_file: mappings/zeek-conn.yaml
+    default_classification: internal
+  - file: dns-tunnel.dns.jsonl
+    source_id: zeek-dns
+    mapping_file: mappings/zeek-dns.yaml
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

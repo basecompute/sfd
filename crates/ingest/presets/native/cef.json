@@ -1,0 +1,45 @@
+{
+  "decode": [{"field": "message", "format": "cef", "into": "cef"}],
+  "derive": [
+    {"key": "src_ip", "from": ["cef.ext.src", "cef.ext.c6a2"]},
+    {"key": "dst_ip", "from": ["cef.ext.dst", "cef.ext.c6a3"]},
+    {"key": "src_port", "from": ["cef.ext.spt"], "transform": "integer"},
+    {"key": "dst_port", "from": ["cef.ext.dpt"], "transform": "integer"},
+    {"key": "src_host", "from": ["cef.ext.shost"]},
+    {"key": "dst_host", "from": ["cef.ext.dhost"]},
+    {"key": "src_user", "from": ["cef.ext.suser"]},
+    {"key": "dst_user", "from": ["cef.ext.duser"]},
+    {"key": "action", "from": ["cef.ext.act"]},
+    {"key": "proto", "from": ["cef.ext.proto"], "transform": "lowercase"},
+    {"key": "request", "from": ["cef.ext.request"]},
+    {"key": "message_text", "from": ["cef.ext.msg"]},
+    {"key": "outcome", "from": ["cef.ext.outcome"]},
+    {"key": "device", "from": ["cef.ext.dvchost", "cef.ext.dvc", "hostname"]}
+  ],
+  "kind": {"field": "cef.device_kind", "prefix": "cef.", "default": "cef.unknown"},
+  "event_time": {
+    "field": "cef.time",
+    "fallback_fields": ["timestamp"],
+    "formats": ["rfc3339"],
+    "missing": "ingest_time"
+  },
+  "entities": [
+    {"type": "host", "field": "src_ip"},
+    {"type": "host", "field": "src_host"},
+    {"type": "destination", "field": "dst_ip"},
+    {"type": "destination", "field": "dst_host"},
+    {"type": "user", "field": "src_user"},
+    {"type": "user", "field": "dst_user"},
+    {"type": "device", "field": "device"}
+  ],
+  "attributes": {
+    "include": [
+      "cef.version", "cef.device_vendor", "cef.device_product", "cef.device_version",
+      "cef.signature_id", "cef.name", "cef.severity", "cef.severity_number", "cef.ext",
+      "src_ip", "dst_ip", "src_port", "dst_port", "src_host", "dst_host", "src_user", "dst_user",
+      "action", "proto", "request", "message_text", "outcome", "device"
+    ]
+  },
+  "identity": {"basis": "content"},
+  "classification": {"default": "internal"}
+}

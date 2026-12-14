@@ -1,0 +1,7 @@
+# Example threat feed export, 2026-12-01
+ioc_value,ioc_type,confidence,threat,first_seen
+203.0.113.9,ip,85,"Cobalt Strike, team server",2026-11-20
+evil.example.com,domain,90,phishing kit,2026-11-22
+9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08,sha256,100,"loader ""Bumble""",2026-11-25
+https://evil.example.com/gate.php,url,70,c2 gate,2026-11-25
+not an indicator,ip,10,junk row,2026-11-25

@@ -1,0 +1,53 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+  # Without this, JetStream tests are skipped (and counted as ok) when nats-server is missing.
+  SFD_REQUIRE_NATS: "1"
+
+jobs:
+  rust:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      # JetStream conformance tests spawn their own nats-server and are skipped when it is absent.
+      - name: Install nats-server (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          curl -fsSL https://binaries.nats.dev/nats-io/nats-server/v2@latest | sh
+          sudo mv nats-server /usr/local/bin/
+      - name: Install nats-server (macOS)
+        if: runner.os == 'macOS'
+        run: brew install nats-server
+      # Event logic must take time from the injected clock.
+      - run: ./scripts/check-wall-clock.sh
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets
+      - run: cargo test --workspace
+
+  # Advisories, licences, banned crates and sources (deny.toml).
+  supply-chain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check

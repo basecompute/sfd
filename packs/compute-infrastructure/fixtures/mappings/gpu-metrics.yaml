@@ -1,0 +1,12 @@
+# DCGM-exporter-like GPU samples as JSON lines.
+kind: system.gpu
+event_time:
+  field: ts
+  formats: [rfc3339]
+entities:
+  - {type: inference_node, field: node, required: true}
+  - {type: gpu, field: gpu, required: true}
+attributes:
+  include: [temperature_c, utilization, memory_used_ratio, power_w]
+identity:
+  basis: content

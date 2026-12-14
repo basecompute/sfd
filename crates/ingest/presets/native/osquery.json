@@ -1,0 +1,13 @@
+{
+  "split": {
+    "fields": ["snapshot"],
+    "inherit": ["name", "hostIdentifier", "unixTime", "calendarTime", "epoch", "counter", "decorations", "action", "numerics"],
+    "element_into": "columns"
+  },
+  "kind": {"field": "name", "prefix": "endpoint.osquery.", "normalise": true, "default": "endpoint.osquery.unknown"},
+  "event_time": {"field": "unixTime", "formats": ["epoch_seconds"]},
+  "entities": [{"type": "host", "field": "hostIdentifier", "required": true}],
+  "attributes": {"include": ["name", "action", "columns", "decorations", "counter", "epoch", "numerics"]},
+  "identity": {"basis": "content"},
+  "classification": {"default": "confidential"}
+}

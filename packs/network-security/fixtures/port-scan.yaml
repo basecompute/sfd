@@ -1,0 +1,17 @@
+id: port-scan
+description: "SYNTHETIC. 10.0.0.11 tries tcp/23 on 3,000 addresses that never answer, 05:00-05:20; 10.0.0.12 tries 600 ports on 198.51.100.50, which refuses them, 06:00-06:05; everything else is normal."
+data: synthetic
+generator: {name: sfd-packs-network-v1, seed: 110, scenario: port-scan}
+format: raw
+tenant: fixture
+inputs:
+  - file: port-scan.conn.jsonl
+    source_id: zeek-conn
+    mapping_file: mappings/zeek-conn.yaml
+    default_classification: internal
+  - file: port-scan.dns.jsonl
+    source_id: zeek-dns
+    mapping_file: mappings/zeek-dns.yaml
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

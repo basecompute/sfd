@@ -1,0 +1,13 @@
+id: suricata-dns-tunnel
+description: "SYNTHETIC. The dns-tunnel scenario as Suricata EVE JSON through the shipped suricata ingest preset: the same generated flows and queries as the dns-tunnel fixture."
+data: synthetic
+generator: {name: sfd-packs-network-v1, seed: 103, scenario: dns-tunnel}
+format: raw
+tenant: fixture
+inputs:
+  - file: suricata-dns-tunnel.eve.jsonl
+    source_id: suricata-eve
+    mapping: {preset: suricata}
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

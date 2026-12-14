@@ -1,0 +1,17 @@
+id: outbound-flood
+description: "SYNTHETIC. 10.0.0.13 opens 6,000 connections nobody answers to 198.51.100.200:80 between 05:30 and 05:35; everything else is normal."
+data: synthetic
+generator: {name: sfd-packs-network-v1, seed: 111, scenario: outbound-flood}
+format: raw
+tenant: fixture
+inputs:
+  - file: outbound-flood.conn.jsonl
+    source_id: zeek-conn
+    mapping_file: mappings/zeek-conn.yaml
+    default_classification: internal
+  - file: outbound-flood.dns.jsonl
+    source_id: zeek-dns
+    mapping_file: mappings/zeek-dns.yaml
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

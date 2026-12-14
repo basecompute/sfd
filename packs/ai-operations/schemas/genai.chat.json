@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "genai.chat span (OTel GenAI conventions, flat attribute keys)",
+  "type": "object",
+  "required": ["start_time", "duration_ms", "status", "gen_ai.operation.name", "gen_ai.agent.id"],
+  "properties": {
+    "start_time": {"type": "string"},
+    "end_time": {"type": "string"},
+    "duration_ms": {"type": "integer", "minimum": 0},
+    "status": {"type": "object", "required": ["code"], "properties": {"code": {"enum": ["ok", "error", "unset"]}}},
+    "error.type": {"type": "string", "maxLength": 128},
+    "gen_ai.operation.name": {"enum": ["chat", "execute_tool", "invoke_agent"]},
+    "gen_ai.agent.id": {"type": "string", "minLength": 1, "maxLength": 256},
+    "gen_ai.usage.input_tokens": {"type": "integer", "minimum": 0},
+    "gen_ai.usage.output_tokens": {"type": "integer", "minimum": 0}
+  }
+}

@@ -1,0 +1,27 @@
+# Risky login and a host anomaly linked by a shared session id, a workstation attribute or an
+# alias of the account, within an hour.
+id: account-host-activity
+version: "1"
+output_signal: security.suspected_account_misuse
+subject: {entity_type: account}
+pattern:
+  type: co_occurrence
+  within: 1h
+  min_matches: 2
+  slots:
+    - {name: risky_login, signals: [identity.login.risky]}
+    - {name: host_anomaly, signals: [endpoint.process.unusual], entity_types: [host]}
+links:
+  - name: session
+    between: [account, host]
+    via: {type: shared_attribute, signals: [identity.login.risky, endpoint.process.unusual], key: session_id}
+    strength: 0.7
+  - name: workstation
+    between: [account, host]
+    via: {type: attribute_ref, signals: [identity.login.risky], key: workstation}
+    strength: 0.9
+  - name: same_person
+    kind: alias
+    between: [account, account]
+    via: {type: co_mention, signals: [identity.possibly_same_as]}
+    confidence_attribute: confidence

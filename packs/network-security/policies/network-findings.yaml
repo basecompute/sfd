@@ -1,0 +1,158 @@
+pack_id: network-security
+max_uncorroborated_confidence: low
+rules:
+  - id: exfiltration
+    match:
+      detector_ids: [exfil-corroboration]
+    finding:
+      type: security.suspected_data_exfiltration
+      # A corroborated composite: never marked likely benign by a model recommendation.
+      benign_disposition: never
+      title: "Suspected data exfiltration from {entity}"
+      summary: "Unusual outbound volume and a new destination on {entity} within one hour (join confidence {join_confidence})."
+      severity: {fixed: high}
+      confidence: medium
+      hypothesis: "Possible unauthorised data transfer from {entity}"
+      recommended_actions:
+        - Review destination ownership and authorised backup or sync activity.
+        - Check which process on the host opened the connections.
+  - id: outbound-volume
+    match:
+      signal_types: [network-security.outbound-volume]
+      attributes:
+        - {path: direction, equals: rise}
+    finding:
+      type: security.unusual_outbound_volume
+      title: "Unusual outbound data volume from {entity}"
+      summary: "Bytes sent {observed} exceed the expected {expected} for {entity}."
+      severity: {fixed: medium}
+      confidence: low
+      recommended_actions:
+        - Review destination ownership and authorised backup activity.
+  - id: port-scan
+    match:
+      signal_types: [network-security.unanswered-fan-out]
+      attributes:
+        - {path: mode, one_of: [distinct, spread]}
+    finding:
+      type: security.port_scan
+      benign_disposition: never
+      title: "{entity} is scanning"
+      summary: "{entity} made unanswered connection attempts to about {attr.episode_values} destinations ({attr.episode_pairs} destination and port pairs, {attr.episode_events} attempts) since {window_start}; most active targets: {attr.examples}."
+      severity: {score_bands: {bands: [{min_score: 1000, severity: high}], default: medium}}
+      confidence: low
+      hypothesis: "{entity} is probing for reachable hosts or open ports"
+      recommended_actions:
+        - Identify the process on the host that opens the connections.
+        - Check whether the host is an authorised scanner or inventory tool.
+  - id: outbound-flood
+    match:
+      signal_types: [network-security.unanswered-fan-out]
+      attributes:
+        - {path: mode, equals: volume}
+    finding:
+      type: security.outbound_flood
+      benign_disposition: never
+      title: "{entity} is flooding a destination"
+      summary: "{entities}: {attr.episode_events} unanswered connection attempts to about {attr.episode_values} destinations since {window_start}; most active targets: {attr.examples}."
+      severity: {score_bands: {bands: [{min_score: 100000, severity: high}], default: medium}}
+      confidence: low
+      hypothesis: "{entity} is taking part in a denial-of-service attack, or a client is retrying without backoff"
+      recommended_actions:
+        - Identify the process on the host that opens the connections.
+  - id: failed-connections
+    match:
+      signal_types: [network-security.failed-connections]
+    finding:
+      type: security.suspected_c2_attempts
+      benign_disposition: never
+      title: "Persistent failed connections from {entity}"
+      summary: "{entities}: {attr.episode_events} failed TCP connection attempts over {attr.sustained_seconds} s, in every 10-minute window since {window_start}."
+      severity: {score_bands: {bands: [{min_score: 14400, severity: medium}], default: low}}
+      confidence: low
+      hypothesis: "Software on {entity} keeps calling a server that does not answer: possibly malware whose command-and-control server is down or blocked, possibly a retired or misconfigured service"
+      recommended_actions:
+        - Identify the process making the attempts and what the destination is.
+  - id: new-destinations-summary
+    match:
+      signal_types: [network-security.new-destination]
+      attributes:
+        - {path: summary, equals: true}
+    finding:
+      type: network.new_destinations
+      title: "Further new destinations for {entity}"
+      summary: "{entity} exchanged data with {attr.rolled_up} new destinations beyond those reported one by one; examples: {attr.examples}."
+      severity: {fixed: low}
+      confidence: low
+  - id: new-destination
+    match:
+      signal_types: [network-security.new-destination]
+    finding:
+      type: network.new_destination
+      title: "New destination for {entity}"
+      summary: "{entities} exchanged data with a destination not seen during the learning period ({observed})."
+      severity: {fixed: low}
+      confidence: low
+  - id: beaconing
+    match:
+      signal_types: [network-security.recurring-connection]
+    finding:
+      type: security.suspected_beaconing
+      # Regular recurrence is what this rule detects: it can never be the reason to mark it benign.
+      benign_disposition: never
+      title: "Regular recurring connection from {entity}"
+      summary: "{entities}: connections recur with period {expected}s and low variation ({observed})."
+      severity: {fixed: medium}
+      confidence: low
+      hypothesis: "Possible command-and-control beaconing from {entity}"
+      recommended_actions:
+        - Identify the process making the recurring connections.
+  - id: dns-tunnelling
+    match:
+      signal_types: [network-security.dns-tunnelling]
+    finding:
+      type: security.suspected_dns_tunnelling
+      # A covert channel recurs by nature: never marked likely benign.
+      benign_disposition: never
+      title: "Burst of very long DNS queries from {entity}"
+      summary: "{entity} issued at least {threshold} query names longer than 60 characters within 10 minutes."
+      severity: {from_observation: {default: medium}}
+      confidence: low
+      hypothesis: "Possible data transfer encoded in DNS queries from {entity}"
+  - id: dynamic-dns
+    match:
+      signal_types: [network-security.sigma]
+    finding:
+      type: security.dynamic_dns_lookup
+      # A signature (Sigma) match.
+      benign_disposition: never
+      title: "Dynamic DNS lookup by {entity}"
+      summary: "{entity} resolved a name under a dynamic DNS provider (Sigma rule {attr.sigma_id})."
+      severity: {from_observation: {default: low}}
+      confidence: low
+  - id: ids-alert
+    match:
+      signal_types: [network-security.ids-alert]
+    finding:
+      type: security.ids_alert
+      # An IDS signature or notice.
+      benign_disposition: never
+      title: "IDS alert on {entity}"
+      summary: "{entity}: a high-severity IDS alert or a Zeek notice of a reported type (rule {attr.rule_id}); the alert is the evidence."
+      severity: {from_observation: {default: high}}
+      confidence: medium
+      hypothesis: "The IDS signature or notice describes activity by {entity}"
+      recommended_actions:
+        - Read the signature or notice in the evidence and confirm it against the host's activity.
+  - id: ids-corroborated-anomaly
+    match:
+      detector_ids: [ids-corroboration]
+    finding:
+      type: security.ids_corroborated_anomaly
+      # A composite that includes an IDS alert.
+      benign_disposition: never
+      title: "Anomaly on {entity} corroborated by an IDS alert"
+      summary: "A lower-severity IDS alert or Zeek notice and an anomaly from this pack concern {entity} within one hour (join confidence {join_confidence})."
+      severity: {fixed: medium}
+      confidence: medium
+      hypothesis: "The anomaly on {entity} and the IDS alert may describe the same activity"

@@ -1,0 +1,28 @@
+{
+  "split": {"fields": ["Records"]},
+  "derive": [
+    {"key": "principal", "from": ["userIdentity.arn", "userIdentity.principalId", "userIdentity.invokedBy"]},
+    {"key": "account", "from": ["recipientAccountId", "userIdentity.accountId"]},
+    {"key": "resource_arns", "from": ["resources"], "pluck": "ARN"}
+  ],
+  "kind": "cloud.audit",
+  "event_time": {"field": "eventTime", "formats": ["rfc3339", "iso8601"]},
+  "entities": [
+    {"type": "cloud.identity", "field": "principal"},
+    {"type": "cloud.account", "field": "account"},
+    {"type": "ip", "field": "sourceIPAddress"},
+    {"type": "cloud.resource", "field": "resource_arns"}
+  ],
+  "attributes": {
+    "include": [
+      "eventName", "eventSource", "eventType", "eventCategory", "eventVersion", "errorCode",
+      "errorMessage", "readOnly", "managementEvent", "awsRegion", "sourceIPAddress", "userAgent",
+      "userIdentity.type", "userIdentity.arn", "userIdentity.principalId", "userIdentity.accountId",
+      "userIdentity.userName", "userIdentity.invokedBy", "userIdentity.sessionContext.sessionIssuer.arn",
+      "userIdentity.sessionContext.attributes.mfaAuthenticated", "recipientAccountId",
+      "requestParameters", "resources", "requestID", "vpcEndpointId"
+    ]
+  },
+  "identity": {"basis": "auto", "native_id_field": "eventID"},
+  "classification": {"default": "confidential"}
+}

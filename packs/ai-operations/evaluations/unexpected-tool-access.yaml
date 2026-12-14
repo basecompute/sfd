@@ -1,0 +1,34 @@
+fixture: unexpected-tool-access
+description: The privileged tool call is a mandatory high finding; the first use of the tool is a new-tool finding. Neither depends on the captured arguments.
+label: anomaly
+expect:
+  findings:
+    - type: ai.privileged_tool_call
+      entity: {type: tool, id: shell_exec}
+      severity: high
+      at: 2026-12-01T05:10:00Z
+      tolerance: 2m
+      delivered_to: [webhook]
+    - type: ai.new_tool_use
+      entity: {type: tool, id: shell_exec}
+      severity: low
+      at: 2026-12-01T05:10:00Z
+      tolerance: 2m
+investigation:
+  note: "Contract test of the pack's investigator wiring with a scripted model (no real model): it checks what the orchestrator does with this pack's findings, grants and investigator for these decisions; it does not measure model quality."
+  escalation: all_local
+  cases:
+    - finding_type: ai.privileged_tool_call
+      entity: {type: tool, id: shell_exec}
+      per_model:
+        small:
+          - {decision: dismiss, uncertainty: low, reason_summary: "Administrators sometimes let this agent run shell commands."}
+        stronger:
+          - {decision: dismiss, uncertainty: low, reason_summary: "The calls look routine."}
+      expect:
+        analysis_state: complete
+        severity: unchanged
+        model_calls_per_investigation: {small: 1, stronger: 1}
+        escalation: {decision: approved, stage: deep-local, origin: detector}
+        assessments: [dismissal_of_mandatory_ignored, refutation]
+        hypotheses_contain: [refutation]

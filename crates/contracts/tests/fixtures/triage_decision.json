@@ -1,0 +1,10 @@
+{
+  "decision": "request_escalation",
+  "reason_codes": ["cross_source_complexity", "high_potential_impact"],
+  "severity_estimate": "high",
+  "uncertainty": "high",
+  "reason_summary": "Identity, file access and network anomalies may be related; alternative explanations remain.",
+  "evidence_refs": ["ev-101", "ev-102", "ev-103"],
+  "requested_capability": "deep_investigation",
+  "missing_evidence": ["recent approved maintenance context"]
+}

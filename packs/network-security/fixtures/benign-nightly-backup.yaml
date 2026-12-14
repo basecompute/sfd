@@ -1,0 +1,17 @@
+id: benign-nightly-backup
+description: "SYNTHETIC. Three days of normal traffic; 10.0.0.14 copies about 4 GB to the same offsite store every night from 02:00 to 02:30 (the first night falls inside the learning periods)."
+data: synthetic
+generator: {name: sfd-packs-network-v1, seed: 106, scenario: benign-nightly-backup}
+format: raw
+tenant: fixture
+inputs:
+  - file: benign-nightly-backup.conn.jsonl
+    source_id: zeek-conn
+    mapping_file: mappings/zeek-conn.yaml
+    default_classification: internal
+  - file: benign-nightly-backup.dns.jsonl
+    source_id: zeek-dns
+    mapping_file: mappings/zeek-dns.yaml
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

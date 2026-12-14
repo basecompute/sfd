@@ -1,0 +1,13 @@
+# Zeek conn.log, JSON output (LogAscii::use_json=T, epoch timestamps).
+kind: network.flow
+event_time:
+  field: ts
+  formats: [epoch_seconds]
+entities:
+  - {type: host, field: id.orig_h, required: true}
+  - {type: destination, field: id.resp_h, required: true}
+attributes:
+  include: [proto, service, duration, orig_bytes, resp_bytes, conn_state, id.resp_p]
+identity:
+  basis: native
+  native_id_field: uid

@@ -1,0 +1,67 @@
+pack_id: ai-operations
+rules:
+  - id: runaway-agent
+    match:
+      detector_ids: [runaway-agent]
+    finding:
+      type: ai.runaway_agent
+      # A correlated runaway: never marked likely benign.
+      benign_disposition: never
+      title: "Runaway agent {entity}"
+      summary: "{inputs} independent symptoms on {entity} within one hour (join confidence {join_confidence})."
+      severity: {fixed: high}
+      confidence: medium
+      recommended_actions:
+        - Pause the agent and review its recent workflows.
+  - id: privileged-tool
+    match:
+      mandatory: true
+    finding:
+      type: ai.privileged_tool_call
+      title: "Privileged tool call by {entity}"
+      summary: "{entities} called a privileged tool."
+      severity: {from_observation: {default: high}}
+      confidence: medium
+      known_condition: true
+      recommended_actions:
+        - Confirm the call was authorised; review the agent's tool permissions.
+  - id: repeated-tool-calls
+    match:
+      signal_types: [ai-operations.repeated-tool-calls]
+    finding:
+      type: ai.repeated_tool_calls
+      title: "Repeated tool calls by {entity}"
+      summary: "{entities}: {observed} calls in 5 minutes (ceiling {threshold})."
+      severity: {fixed: medium}
+  - id: tool-failures
+    match:
+      signal_types: [ai-operations.tool-failures]
+    finding:
+      type: ai.tool_failure_burst
+      title: "Tool failures by {entity}"
+      summary: "{entity}: at least {threshold} failed tool calls within 10 minutes."
+      severity: {from_observation: {default: medium}}
+  - id: model-failures
+    match:
+      signal_types: [ai-operations.model-failures]
+    finding:
+      type: ai.model_failure_burst
+      title: "Model failures for {entity}"
+      summary: "{entity}: at least {threshold} failed model calls within 10 minutes."
+      severity: {from_observation: {default: medium}}
+  - id: new-tool
+    match:
+      signal_types: [ai-operations.new-tool-use]
+    finding:
+      type: ai.new_tool_use
+      title: "New tool used by {entity}"
+      summary: "{entities}: first use of this tool since the learning period."
+      severity: {fixed: low}
+  - id: stalled-workflow
+    match:
+      signal_types: [ai-operations.stalled-workflow]
+    finding:
+      type: ai.stalled_workflow
+      title: "Stalled workflow for {entity}"
+      summary: "{entity}: an invocation lasted {observed} ms (limit {threshold})."
+      severity: {fixed: medium}

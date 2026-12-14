@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "event_id": "evt_001",
+  "tenant_id": "tenant_a",
+  "source_id": "zeek-office",
+  "kind": "network.flow",
+  "event_time": "2026-12-12T06:00:00Z",
+  "ingest_time": "2026-12-12T06:00:01Z",
+  "entities": [
+    {"type": "host", "id": "host_042"},
+    {"type": "destination", "id": "destination_017"}
+  ],
+  "attributes": {"direction": "outbound", "bytes_sent": 10485760},
+  "payload_ref": {"source": "zeek-office", "id": "flow_123"},
+  "classification": "internal"
+}

@@ -1,0 +1,23 @@
+# "Unusual process AND abnormal file access on the same host within 30 minutes", from two
+# different detectors.
+id: host-process-file
+version: "1"
+output_signal: endpoint.suspicious_process_file_activity
+subject:
+  entity_type: host
+pattern:
+  type: co_occurrence
+  within: 30m
+  min_matches: 2
+  distinct_by: detector
+  slots:
+    - name: unusual_process
+      signals: [endpoint.process.unusual]
+    - name: abnormal_file_access
+      signals: [file.access.abnormal_volume]
+    - name: rare_parent
+      signals: [endpoint.process.rare_parent]
+score:
+  base: 0.6
+severity:
+  base: low

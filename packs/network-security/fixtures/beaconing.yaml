@@ -1,0 +1,17 @@
+id: beaconing
+description: "SYNTHETIC. 10.0.0.12 resolves cdn-sync.duckdns.org and connects to 203.0.113.200:8443 every 300 s (+-3 s jitter) from 04:30 to 08:00."
+data: synthetic
+generator: {name: sfd-packs-network-v1, seed: 102, scenario: beaconing}
+format: raw
+tenant: fixture
+inputs:
+  - file: beaconing.conn.jsonl
+    source_id: zeek-conn
+    mapping_file: mappings/zeek-conn.yaml
+    default_classification: internal
+  - file: beaconing.dns.jsonl
+    source_id: zeek-dns
+    mapping_file: mappings/zeek-dns.yaml
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

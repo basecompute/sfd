@@ -1,0 +1,23 @@
+{
+  "span_identity": "span_id",
+  "entities": [
+    {"type": "agent", "attribute": "gen_ai.agent.id", "from": "record",
+     "kinds": ["genai.chat", "genai.execute_tool", "genai.invoke_agent"]},
+    {"type": "tool", "attribute": "gen_ai.tool.name", "from": "record",
+     "kinds": ["genai.chat", "genai.execute_tool", "genai.invoke_agent"]},
+    {"type": "model", "attribute": "gen_ai.request.model", "from": "record",
+     "kinds": ["genai.chat", "genai.execute_tool", "genai.invoke_agent"]}
+  ],
+  "kind_rules": {
+    "spans": [
+      {
+        "match": {"attributes": [{"key": "gen_ai.operation.name"}]},
+        "kind": {"from": {"attribute": "gen_ai.operation.name"}, "prefix": "genai."},
+        "layout": "flat",
+        "exclude": ["resource", "scope", "name", "kind", "trace_id", "span_id", "parent_span_id",
+                    "trace_state", "flags", "duration_ns", "events", "links",
+                    "dropped_attributes_count", "dropped_events_count", "dropped_links_count"]
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+id: exfil-burst
+description: "SYNTHETIC. 10.0.0.13 sends about 600 MB in 40 flows to the never-seen destination 198.51.100.77 between 05:30 and 05:45; everything else is normal."
+data: synthetic
+generator: {name: sfd-packs-network-v1, seed: 101, scenario: exfil-burst}
+format: raw
+tenant: fixture
+inputs:
+  - file: exfil-burst.conn.jsonl
+    source_id: zeek-conn
+    mapping_file: mappings/zeek-conn.yaml
+    default_classification: internal
+  - file: exfil-burst.dns.jsonl
+    source_id: zeek-dns
+    mapping_file: mappings/zeek-dns.yaml
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

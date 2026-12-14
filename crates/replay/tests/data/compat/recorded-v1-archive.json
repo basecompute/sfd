@@ -1,0 +1,28 @@
+{
+  "digest_namespaces": [
+    "sfd.entity_activity/v1"
+  ],
+  "format": 1,
+  "inputs": [
+    {
+      "archive": {
+        "path": "archive-v1.jsonl",
+        "sha256": "a33f21d10a0146a5ba501c0b8006aabe61e236303bb992017cb302af3e4a6df9"
+      },
+      "mode": "recorded_events"
+    }
+  ],
+  "lateness": {
+    "default": {
+      "allowed_lateness_ms": 120000,
+      "idle_timeout_ms": 600000
+    }
+  },
+  "processors": [
+    {
+      "name": "entity_activity",
+      "version": "1"
+    }
+  ],
+  "tenant": "tenant_a"
+}

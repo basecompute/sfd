@@ -1,0 +1,13 @@
+id: suricata-beaconing
+description: "SYNTHETIC. The beaconing scenario as Suricata EVE JSON through the shipped suricata ingest preset: the same generated flows and queries as the beaconing fixture."
+data: synthetic
+generator: {name: sfd-packs-network-v1, seed: 102, scenario: beaconing}
+format: raw
+tenant: fixture
+inputs:
+  - file: suricata-beaconing.eve.jsonl
+    source_id: suricata-eve
+    mapping: {preset: suricata}
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

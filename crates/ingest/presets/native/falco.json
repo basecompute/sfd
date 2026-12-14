@@ -1,0 +1,18 @@
+{
+  "derive": [
+    {"key": "pod_ref", "from": ["output_fields.k8s.ns.name", "output_fields.k8s.pod.name"], "join": "/"}
+  ],
+  "kind": "runtime.alert",
+  "event_time": {"field": "time", "formats": ["rfc3339", "iso8601"]},
+  "entities": [
+    {"type": "host", "field": "hostname"},
+    {"type": "container", "field": "output_fields.container.id"},
+    {"type": "k8s.pod", "field": "pod_ref"},
+    {"type": "k8s.namespace", "field": "output_fields.k8s.ns.name"},
+    {"type": "user", "field": "output_fields.user.name"},
+    {"type": "process", "field": "output_fields.proc.exepath"}
+  ],
+  "attributes": {"include": ["rule", "priority", "output", "source", "tags", "output_fields"]},
+  "identity": {"basis": "auto", "native_id_field": "uuid"},
+  "classification": {"default": "internal"}
+}

@@ -1,0 +1,25 @@
+{
+  "log_native_id_attribute": "uid",
+  "entities": [
+    {"type": "host", "attribute": "id.orig_h", "from": "record",
+     "kinds": ["network.flow", "dns.query"]},
+    {"type": "destination", "attribute": "id.resp_h", "from": "record",
+     "kinds": ["network.flow"]}
+  ],
+  "kind_rules": {
+    "logs": [
+      {
+        "match": {"attributes": [{"key": "log.file.name", "equals": "conn.log"}]},
+        "kind": "network.flow",
+        "layout": "flat",
+        "include": ["proto", "service", "duration", "orig_bytes", "resp_bytes", "conn_state", "id.resp_p"]
+      },
+      {
+        "match": {"attributes": [{"key": "log.file.name", "equals": "dns.log"}]},
+        "kind": "dns.query",
+        "layout": "flat",
+        "include": ["proto", "query", "qtype_name", "rcode_name"]
+      }
+    ]
+  }
+}

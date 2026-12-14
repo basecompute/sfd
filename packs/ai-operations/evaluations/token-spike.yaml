@@ -1,0 +1,12 @@
+fixture: token-spike
+description: The token monitor fires for agent-3 (request volume held), with the declared severity.
+label: anomaly
+expect:
+  findings:
+    - type: ai.abnormal_token_consumption
+      entity: {type: agent, id: agent-3}
+      severity: medium
+      at: 2026-12-01T05:00:00Z
+      tolerance: 15m
+      title_contains: Abnormal token consumption by agent:agent-3
+      delivered_to: [webhook]

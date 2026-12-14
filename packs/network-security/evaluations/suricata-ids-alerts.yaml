@@ -1,0 +1,38 @@
+fixture: suricata-ids-alerts
+description: >-
+  High-severity alerts become one finding per signature and host (12 alerts of one signature
+  in 44 minutes are one finding); the medium-severity dynamic-DNS alerts on the beaconing
+  host corroborate its anomalies; medium and low-severity alerts on a host without an anomaly
+  produce no finding. The beaconing scenario's own findings are unchanged.
+label: anomaly
+expect:
+  findings:
+    - type: security.ids_alert
+      entity: {type: host, id: 10.0.0.14}
+      count: 2
+      severity: high
+      delivered_to: [webhook]
+    - type: security.ids_corroborated_anomaly
+      entity: {type: host, id: 10.0.0.12}
+      severity: medium
+      at: 2026-12-01T04:29:50Z
+      tolerance: 5m
+      delivered_to: [webhook]
+    - type: security.suspected_beaconing
+      entity: {type: destination, id: 203.0.113.200}
+      severity: medium
+      at: 2026-12-01T04:00:00Z
+      tolerance: 60m
+    - type: network.new_destination
+      entity: {type: destination, id: 203.0.113.200}
+      severity: low
+      at: 2026-12-01T04:30:00Z
+      tolerance: 5m
+    - type: security.dynamic_dns_lookup
+      entity: {type: host, id: 10.0.0.12}
+      severity: low
+      at: 2026-12-01T04:29:50Z
+      tolerance: 5m
+  must_not_fire:
+    - {entity: {type: host, id: 10.0.0.11}}
+    - {type: security.suspected_data_exfiltration}

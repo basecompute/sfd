@@ -1,0 +1,39 @@
+kind: cel-rules
+id: agent-rules
+version: 1
+description: Deterministic rules over GenAI span metadata (never over prompts or tool payloads).
+rules:
+  - id: tool-failure-burst
+    version: 1
+    description: At least 10 failed tool calls by one agent within 10 minutes.
+    kinds: [genai.execute_tool]
+    condition: attributes.status.code == 'error'
+    severity: medium
+    signal: ai-operations.tool-failures
+    evidence:
+      entities: [agent]
+      fields: ['attributes["gen_ai.tool.name"]', 'attributes["error.type"]']
+    threshold: {count: 10, window: 10m, group_by: [entity.agent]}
+  - id: model-failure-burst
+    version: 1
+    description: At least 10 failed model calls by one agent within 10 minutes.
+    kinds: [genai.chat]
+    condition: attributes.status.code == 'error'
+    severity: medium
+    signal: ai-operations.model-failures
+    evidence:
+      entities: [agent, model]
+      fields: ['attributes["gen_ai.request.model"]', 'attributes["error.type"]']
+    threshold: {count: 10, window: 10m, group_by: [entity.agent]}
+  - id: privileged-tool-call
+    version: 1
+    description: An agent called a privileged tool (shell, bulk export, deletion).
+    kinds: [genai.execute_tool]
+    condition: attributes["gen_ai.tool.name"] in ['shell_exec', 'export_customer_db', 'delete_records']
+    severity: high
+    mandatory: true
+    signal: ai-operations.privileged-tool
+    evidence:
+      entities: [agent, tool]
+      fields: ['attributes["gen_ai.tool.name"]', 'attributes["gen_ai.tool.type"]']
+    attack: [T1059]

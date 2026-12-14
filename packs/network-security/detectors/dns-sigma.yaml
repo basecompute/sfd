@@ -1,0 +1,15 @@
+kind: sigma-rules
+id: dns-sigma
+version: 1
+description: Sigma rules over Zeek DNS, translated by the rules crate.
+rules: [sigma/dynamic-dns.yml]
+mapping:
+  signal: network-security.sigma
+  logsources:
+    - product: zeek
+      service: dns
+      kinds: [dns.query]
+      fields:
+        query: attributes.query
+      entities: [host]
+require_all: true

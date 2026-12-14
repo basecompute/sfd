@@ -1,0 +1,3 @@
+fixture: benign-monitoring-server
+description: A poller that reaches 200 hosts every five minutes and a sync job of 3,000 answered connections are neither a scan, a flood nor beaconing; no finding of any kind.
+label: benign

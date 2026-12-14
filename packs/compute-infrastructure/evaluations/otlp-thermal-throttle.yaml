@@ -1,0 +1,23 @@
+fixture: otlp-thermal-throttle
+description: The OTLP (Collector) form of thermal-throttle meets the same expectations. Thermal throttling, the throughput monitor and their host-degradation correlation, all on node-1.
+label: anomaly
+expect:
+  findings:
+    - type: compute.gpu_thermal_throttling
+      entity: {type: inference_node, id: node-1}
+      severity: high
+      at: 2026-12-01T05:10:00Z
+      tolerance: 10m
+      delivered_to: [webhook]
+    - type: compute.inference_throughput_degradation
+      entity: {type: inference_node, id: node-1}
+      severity: medium
+      at: 2026-12-01T05:00:00Z
+      tolerance: 15m
+      title_contains: "Inference throughput degraded on inference_node:node-1"
+    - type: compute.host_degradation
+      entity: {type: inference_node, id: node-1}
+      severity: high
+      at: 2026-12-01T05:00:00Z
+      tolerance: 20m
+      delivered_to: [webhook]

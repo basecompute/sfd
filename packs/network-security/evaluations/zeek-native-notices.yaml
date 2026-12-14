@@ -1,0 +1,16 @@
+fixture: zeek-native-notices
+description: >-
+  Zeek's SSH password-guessing notice becomes one finding on the guessing host (the second
+  notice 30 minutes later is the same finding); the port-scan notice on a host without an
+  anomaly is corroboration only, not a finding. The benign scenario otherwise has none.
+label: anomaly
+expect:
+  findings:
+    - type: security.ids_alert
+      entity: {type: host, id: 10.0.0.11}
+      severity: high
+      at: 2026-12-01T03:10:00Z
+      tolerance: 1m
+      delivered_to: [webhook]
+  must_not_fire:
+    - {entity: {type: host, id: 10.0.0.12}}

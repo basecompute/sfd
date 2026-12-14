@@ -1,0 +1,11 @@
+fixture: benign-nightly-backup
+description: A scheduled nightly transfer from a backup server. Benign, but the volume baseline is not seasonal, so it is reported from the first night (the first 4 GB copy is far above the population floor of the volume detector's learning phase, about 100x the median window of all hosts) and again every night, as one finding that recurs; recognising the schedule is left to the investigation (benign patterns are not auto-recognised).
+label: benign_flagged
+expect:
+  findings:
+    - type: security.unusual_outbound_volume
+      entity: {type: host, id: 10.0.0.14}
+      severity: medium
+      at: 2026-12-01T02:00:00Z
+      tolerance: 15m
+      delivered_to: [webhook]

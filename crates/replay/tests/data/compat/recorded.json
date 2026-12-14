@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "tenant": "tenant_a",
+  "inputs": [
+    {"mode": "recorded_events", "archive": {"path": "a.archive.jsonl", "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"}},
+    {"mode": "recorded_events", "archive": {"path": "b.archive.jsonl", "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"}}
+  ]
+}

@@ -1,0 +1,17 @@
+id: request-rate-missing
+description: "SYNTHETIC. node-3 stops reporting inference.request_rate at 04:45; its throughput drops to 55 % 05:00-06:00. Preceded by a normal learning day (2026-11-30): volume-type baselines learn each key's first 24 h without judging it."
+data: synthetic
+generator: {name: sfd-packs-compute-v1, seed: 203, scenario: request-rate-missing}
+format: raw
+tenant: fixture
+inputs:
+  - file: request-rate-missing.metrics.jsonl
+    source_id: inference-metrics
+    mapping_file: mappings/inference-metrics.yaml
+    default_classification: internal
+  - file: request-rate-missing.gpu.jsonl
+    source_id: dcgm
+    mapping_file: mappings/gpu-metrics.yaml
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

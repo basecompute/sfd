@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "dns.query attributes (Zeek dns subset)",
+  "type": "object",
+  "required": ["query"],
+  "properties": {
+    "proto": {"enum": ["tcp", "udp"]},
+    "query": {"type": "string", "minLength": 1, "maxLength": 253},
+    "qtype_name": {"type": "string", "maxLength": 16},
+    "rcode_name": {"type": "string", "maxLength": 16}
+  },
+  "additionalProperties": false
+}

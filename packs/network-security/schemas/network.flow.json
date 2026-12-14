@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "network.flow attributes (Zeek conn subset)",
+  "type": "object",
+  "required": ["proto", "orig_bytes", "resp_bytes"],
+  "properties": {
+    "proto": {"enum": ["tcp", "udp", "icmp"]},
+    "service": {"type": "string", "maxLength": 64},
+    "duration": {"type": "number", "minimum": 0},
+    "orig_bytes": {"type": "integer", "minimum": 0},
+    "resp_bytes": {"type": "integer", "minimum": 0},
+    "conn_state": {"type": "string", "maxLength": 16},
+    "id.resp_p": {"type": "integer", "minimum": 0, "maximum": 65535}
+  },
+  "additionalProperties": false
+}

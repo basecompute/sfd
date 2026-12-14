@@ -1,0 +1,25 @@
+[package]
+name = "sfd-correlation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sfd-contracts.workspace = true
+sfd-plugins.workspace = true
+async-trait.workspace = true
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+# Same version as crates/daemon (already in Cargo.lock).
+yaml_serde = "0.10.7"
+
+[dev-dependencies]
+tokio.workspace = true

@@ -1,0 +1,306 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens. Colour is reserved for meaning (severity, health, focus, primary action);
+ * every meaning is also carried by an icon and a text label. Themes are pure CSS variables:
+ * light by default, dark when the system prefers it, and an explicit `.light` / `.dark` class on
+ * <html> overrides the system preference. No inline styles or scripts are needed (strict CSP).
+ *
+ * Contrast: body text >= 7:1, secondary text >= 4.5:1 and severity/status text on its tint
+ * >= 4.5:1 in both themes (checked by axe in the end-to-end suite).
+ */
+
+:root {
+  color-scheme: light;
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #f0f2f5;
+  --surface-3: #e6e9ee;
+  --border: #d5dae1;
+  --border-strong: #aab2bd;
+  --fg: #12161c;
+  --fg-muted: #474f5c;
+  --fg-subtle: #5a6472;
+  --primary: #1d4ed8;
+  --primary-hover: #1e40af;
+  --primary-fg: #ffffff;
+  --focus: #1d4ed8;
+  --link: #1d4ed8;
+  --selection: #dbe6ff;
+
+  --critical-fg: #9f1239;
+  --critical-bg: #ffe4e8;
+  --critical-border: #f4a3b4;
+  --high-fg: #9a3412;
+  --high-bg: #ffedd5;
+  --high-border: #f8b27a;
+  --medium-fg: #7c4a03;
+  --medium-bg: #fdf3c4;
+  --medium-border: #e3c35a;
+  --low-fg: #1e40af;
+  --low-bg: #e0eaff;
+  --low-border: #9db8f2;
+  --info-fg: #374151;
+  --info-bg: #eef0f3;
+  --info-border: #c3c9d2;
+
+  --ok-fg: #14653a;
+  --ok-bg: #dcf5e6;
+  --ok-border: #86cfa5;
+  --warn-fg: #7c4a03;
+  --warn-bg: #fdf3c4;
+  --warn-border: #e3c35a;
+  --danger-fg: #a1121f;
+  --danger-bg: #fde2e2;
+  --danger-border: #f0a1a1;
+  --neutral-fg: #3d4552;
+  --neutral-bg: #eef0f3;
+  --neutral-border: #c3c9d2;
+
+  --chart-1: #1d4ed8;
+  --chart-2: #c2410c;
+  --chart-3: #0f766e;
+  --chart-4: #9333ea;
+  --chart-5: #a16207;
+  --chart-critical: #be123c;
+  --chart-high: #ea580c;
+  --chart-medium: #ca8a04;
+  --chart-low: #2563eb;
+  --chart-info: #8b95a3;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    color-scheme: dark;
+    --bg: #0d1015;
+    --surface: #141920;
+    --surface-2: #1b212a;
+    --surface-3: #242b36;
+    --border: #2c3440;
+    --border-strong: #4a5462;
+    --fg: #e7eaf0;
+    --fg-muted: #b0b8c4;
+    --fg-subtle: #98a2b0;
+    --primary: #8db4ff;
+    --primary-hover: #a9c6ff;
+    --primary-fg: #0b1220;
+    --focus: #8db4ff;
+    --link: #9dbfff;
+    --selection: #23365c;
+
+    --critical-fg: #ffb3c0;
+    --critical-bg: #3f0d1a;
+    --critical-border: #8c2a42;
+    --high-fg: #ffc08f;
+    --high-bg: #3a1a08;
+    --high-border: #8a4416;
+    --medium-fg: #f5d76e;
+    --medium-bg: #322606;
+    --medium-border: #7a6216;
+    --low-fg: #a9c4ff;
+    --low-bg: #142447;
+    --low-border: #33508f;
+    --info-fg: #cfd5de;
+    --info-bg: #222934;
+    --info-border: #465061;
+
+    --ok-fg: #8fe0ae;
+    --ok-bg: #0f2c1c;
+    --ok-border: #2a6b45;
+    --warn-fg: #f5d76e;
+    --warn-bg: #322606;
+    --warn-border: #7a6216;
+    --danger-fg: #ffadad;
+    --danger-bg: #3d1012;
+    --danger-border: #8a2c30;
+    --neutral-fg: #cfd5de;
+    --neutral-bg: #222934;
+    --neutral-border: #465061;
+
+    --chart-1: #8db4ff;
+    --chart-2: #ffa76b;
+    --chart-3: #5fd3c4;
+    --chart-4: #d4a5ff;
+    --chart-5: #f5d76e;
+    --chart-critical: #fb7185;
+    --chart-high: #fb923c;
+    --chart-medium: #facc15;
+    --chart-low: #60a5fa;
+    --chart-info: #94a3b8;
+  }
+}
+
+:root.dark {
+  color-scheme: dark;
+  --bg: #0d1015;
+  --surface: #141920;
+  --surface-2: #1b212a;
+  --surface-3: #242b36;
+  --border: #2c3440;
+  --border-strong: #4a5462;
+  --fg: #e7eaf0;
+  --fg-muted: #b0b8c4;
+  --fg-subtle: #98a2b0;
+  --primary: #8db4ff;
+  --primary-hover: #a9c6ff;
+  --primary-fg: #0b1220;
+  --focus: #8db4ff;
+  --link: #9dbfff;
+  --selection: #23365c;
+
+  --critical-fg: #ffb3c0;
+  --critical-bg: #3f0d1a;
+  --critical-border: #8c2a42;
+  --high-fg: #ffc08f;
+  --high-bg: #3a1a08;
+  --high-border: #8a4416;
+  --medium-fg: #f5d76e;
+  --medium-bg: #322606;
+  --medium-border: #7a6216;
+  --low-fg: #a9c4ff;
+  --low-bg: #142447;
+  --low-border: #33508f;
+  --info-fg: #cfd5de;
+  --info-bg: #222934;
+  --info-border: #465061;
+
+  --ok-fg: #8fe0ae;
+  --ok-bg: #0f2c1c;
+  --ok-border: #2a6b45;
+  --warn-fg: #f5d76e;
+  --warn-bg: #322606;
+  --warn-border: #7a6216;
+  --danger-fg: #ffadad;
+  --danger-bg: #3d1012;
+  --danger-border: #8a2c30;
+  --neutral-fg: #cfd5de;
+  --neutral-bg: #222934;
+  --neutral-border: #465061;
+
+  --chart-1: #8db4ff;
+  --chart-2: #ffa76b;
+  --chart-3: #5fd3c4;
+  --chart-4: #d4a5ff;
+  --chart-5: #f5d76e;
+  --chart-critical: #fb7185;
+  --chart-high: #fb923c;
+  --chart-medium: #facc15;
+  --chart-low: #60a5fa;
+  --chart-info: #94a3b8;
+}
+
+@theme inline {
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-fg: var(--primary-fg);
+  --color-focus: var(--focus);
+  --color-link: var(--link);
+  --color-selection: var(--selection);
+
+  --color-critical-fg: var(--critical-fg);
+  --color-critical-bg: var(--critical-bg);
+  --color-critical-border: var(--critical-border);
+  --color-high-fg: var(--high-fg);
+  --color-high-bg: var(--high-bg);
+  --color-high-border: var(--high-border);
+  --color-medium-fg: var(--medium-fg);
+  --color-medium-bg: var(--medium-bg);
+  --color-medium-border: var(--medium-border);
+  --color-low-fg: var(--low-fg);
+  --color-low-bg: var(--low-bg);
+  --color-low-border: var(--low-border);
+  --color-info-fg: var(--info-fg);
+  --color-info-bg: var(--info-bg);
+  --color-info-border: var(--info-border);
+
+  --color-ok-fg: var(--ok-fg);
+  --color-ok-bg: var(--ok-bg);
+  --color-ok-border: var(--ok-border);
+  --color-warn-fg: var(--warn-fg);
+  --color-warn-bg: var(--warn-bg);
+  --color-warn-border: var(--warn-border);
+  --color-danger-fg: var(--danger-fg);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-border: var(--danger-border);
+  --color-neutral-fg: var(--neutral-fg);
+  --color-neutral-bg: var(--neutral-bg);
+  --color-neutral-border: var(--neutral-border);
+}
+
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+  }
+  ::selection {
+    background: var(--selection);
+  }
+  *,
+  *::before,
+  *::after {
+    border-color: var(--border);
+  }
+  /* One visible, high-contrast focus indicator everywhere (WCAG 2.4.7 / 2.4.11). */
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+  a {
+    color: var(--link);
+    text-underline-offset: 2px;
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.45);
+  }
+  /* Untrusted strings are isolated so they cannot reorder surrounding text. */
+  .untrusted {
+    unicode-bidi: isolate;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* A row that changed while the operator was looking at the list. */
+@keyframes sfd-flash {
+  from {
+    background-color: var(--selection);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+.row-updated {
+  animation: sfd-flash 1.6s ease-out 1;
+}

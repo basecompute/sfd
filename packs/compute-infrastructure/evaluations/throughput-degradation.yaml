@@ -1,0 +1,13 @@
+fixture: throughput-degradation
+description: The monitor fires once for node-2 (condition held), with the declared severity, delivered to the webhook and Slack.
+label: anomaly
+expect:
+  findings:
+    - type: compute.inference_throughput_degradation
+      entity: {type: inference_node, id: node-2}
+      severity: medium
+      at: 2026-12-01T05:00:00Z
+      tolerance: 15m
+      delivered_to: [webhook, slack]
+  must_not_fire:
+    - {type: compute.host_degradation}

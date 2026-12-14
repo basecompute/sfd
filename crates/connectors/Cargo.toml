@@ -1,0 +1,60 @@
+[package]
+name = "sfd-connectors"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sfd-contracts.workspace = true
+sfd-plugins.workspace = true
+async-trait.workspace = true
+bytes.workspace = true
+chrono.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+
+# Outbound HTTP.
+hyper = { version = "1.13.1", features = ["client", "http1"] }
+hyper-util = { version = "0.1.22", features = ["client-legacy", "http1", "tokio"] }
+hyper-rustls = { version = "0.27.10", default-features = false, features = ["http1", "tls12"] }
+http = "1.6.0"
+http-body = "1.1.0"
+http-body-util = "0.1.5"
+tower-service = "0.3.3"
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-platform-verifier = "0.7.1"
+url = "2.5.9"
+ipnet = "2.12.3"
+hmac = "0.13.0"
+base64 = { version = "0.23.1", default-features = false, features = ["std"] }
+zeroize = "1.9.2"
+percent-encoding = "2.3.2"
+# OTLP/HTTP protobuf: pre-generated message types only (no protoc, no tonic services).
+opentelemetry-proto = { version = "0.33.1", default-features = false, features = ["gen-tonic-messages", "logs"] }
+prost = "0.14.6"
+# TLS streams for the non-HTTP outputs (syslog over TLS, SMTP with STARTTLS or implicit TLS).
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["tls12"] }
+
+[dev-dependencies]
+jsonschema = { version = "0.65.0", default-features = false }
+axum = "0.8.9"
+futures.workspace = true
+tracing-subscriber.workspace = true
+tempfile.workspace = true
+# Test-time CA and certificates, and a local TLS server.
+rcgen = { version = "0.14.12", default-features = false, features = ["crypto", "pem", "ring"] }
+hyper = { version = "1.13.1", features = ["server", "http1"] }
+hyper-util = { version = "0.1.22", features = ["server", "http1", "tokio"] }
+# Only to prove that an unrelated default reqwest client in the same process still works.
+reqwest = { version = "0.13.5", default-features = false }

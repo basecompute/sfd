@@ -1,0 +1,33 @@
+# The spec section 12 monitor, as written there, plus a description and finding text.
+id: inference-throughput-degradation
+version: 1
+description: Sustained inference throughput degradation that increased demand does not explain.
+scope:
+  entity_type: inference_node
+requires:
+  - inference.throughput
+  - inference.request_rate
+trigger:
+  detector: baseline-deviation
+  signal: inference.throughput
+  window: 15m
+  relative_drop: 0.30
+  sustained_for: 10m
+conditions:
+  - detector: request-load-stable
+    tolerance: 0.10
+investigate:
+  workflow: compute-performance-investigation
+  evidence: [system.metrics, process.events, inference.metrics]
+  model_role: investigator
+route:
+  severity: medium
+  sinks: [slack, webhook]
+finding:
+  type: compute.inference_throughput_degradation
+  title: "Inference throughput degraded on {entity}"
+  summary: "Mean throughput {observed} is well below the expected {expected} on {entity} while request load was stable."
+  hypothesis: "Node-level degradation (thermal, contention or hardware) on {entity}"
+  recommended_actions:
+    - Check accelerator temperature, clocks and memory on the node.
+    - Compare with other nodes serving the same model.

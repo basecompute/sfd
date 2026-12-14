@@ -1,0 +1,6 @@
+fixture: benign-load-drop
+description: Throughput that follows demand, including a halving of node-4's demand, is explained by load and produces no finding.
+label: benign
+expect:
+  must_not_fire:
+    - {type: compute.inference_throughput_degradation, entity: {type: inference_node, id: node-4}}

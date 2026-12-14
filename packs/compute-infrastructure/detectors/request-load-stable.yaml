@@ -1,0 +1,7 @@
+kind: preset
+id: request-load-stable
+description: Request load stayed within a tolerance of its own baseline (a condition).
+type: stability
+config:
+  signal: inference.request_rate
+  reference: baseline

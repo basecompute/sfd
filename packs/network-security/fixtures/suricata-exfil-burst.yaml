@@ -1,0 +1,13 @@
+id: suricata-exfil-burst
+description: "SYNTHETIC. The exfil-burst scenario as Suricata EVE JSON (flow records and DNS query records) through the shipped suricata ingest preset: the same generated flows and queries as the exfil-burst fixture (same endpoints, start times and byte counts). Suricata's conn_state words (closed) and its rcode-less DNS query records are what a Suricata sensor sends; no detector of this pack reads either."
+data: synthetic
+generator: {name: sfd-packs-network-v1, seed: 101, scenario: exfil-burst}
+format: raw
+tenant: fixture
+inputs:
+  - file: suricata-exfil-burst.eve.jsonl
+    source_id: suricata-eve
+    mapping: {preset: suricata}
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

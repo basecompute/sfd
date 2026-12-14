@@ -1,0 +1,13 @@
+id: suricata-port-scan
+description: "SYNTHETIC. The port-scan scenario as Suricata EVE JSON through the shipped suricata ingest preset. Suricata counts whole packets, so a refused attempt (state closed, 54 bytes back) reads as answered and only the scan nobody answers (state new, nothing back) is visible."
+data: synthetic
+generator: {name: sfd-packs-network-v1, seed: 110, scenario: port-scan}
+format: raw
+tenant: fixture
+inputs:
+  - file: suricata-port-scan.eve.jsonl
+    source_id: suricata-eve
+    mapping: {preset: suricata}
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

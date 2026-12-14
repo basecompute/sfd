@@ -1,0 +1,5 @@
+hostname,owner,role,criticality,environment,tags
+backup-01,infra-team@example.org,backup server,high,production,backup;nightly
+db-01,data-team@example.org,"postgres primary, billing",critical,production,database;pci
+build-07,ci-team@example.org,ci runner,low,staging,
+,nobody,missing id,low,staging,

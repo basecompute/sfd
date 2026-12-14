@@ -1,0 +1,22 @@
+id: exfil-corroboration
+version: "1"
+description: Outbound volume anomaly and a new destination on the same host.
+output_signal: network-security.suspected-exfiltration
+subject:
+  entity_type: host
+pattern:
+  type: co_occurrence
+  within: 1h
+  min_matches: 2
+  distinct_by: detector
+  slots:
+    - name: outbound_volume
+      signals: [network-security.outbound-volume]
+      required: true
+    - name: new_destination
+      signals: [network-security.new-destination]
+      required: true
+score:
+  base: 0.8
+severity:
+  base: high

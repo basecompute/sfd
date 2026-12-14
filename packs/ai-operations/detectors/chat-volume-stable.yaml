@@ -1,0 +1,8 @@
+kind: preset
+id: chat-volume-stable
+description: The number of chat requests an agent makes stayed within a tolerance of its baseline.
+type: stability
+config:
+  signal: genai.chat
+  aggregate: count
+  reference: baseline

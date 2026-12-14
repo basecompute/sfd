@@ -1,0 +1,13 @@
+id: stalled-workflow
+description: "SYNTHETIC. An agent-4 invocation starting at 05:00 runs for 30 minutes and times out."
+data: synthetic
+generator: {name: sfd-packs-ai-operations-v1, seed: 304, scenario: stalled-workflow}
+format: raw
+tenant: fixture
+inputs:
+  - file: stalled-workflow.spans.jsonl
+    source_id: otel-genai
+    mapping_file: mappings/otel-genai-spans.yaml
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

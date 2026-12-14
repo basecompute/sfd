@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "inference.request_rate metric sample",
+  "type": "object",
+  "required": ["value"],
+  "properties": {
+    "value": {"type": "number", "minimum": 0},
+    "unit": {"type": "string", "maxLength": 32},
+    "model": {"type": "string", "maxLength": 128}
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,11 @@
+{
+  "feed": "example",
+  "generated": "2026-12-01T00:00:00Z",
+  "data": {
+    "items": [
+      {"value": "203.0.113.77", "meta": {"score": 55, "family": "scanner"}},
+      {"value": "c2.example.org", "meta": {"score": 95, "family": "stealer"}},
+      {"value": 12, "meta": {}}
+    ]
+  }
+}

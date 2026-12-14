@@ -1,0 +1,30 @@
+{
+  "entities": [
+    {"type": "inference_node", "attribute": "host.name",
+     "kinds": ["inference.throughput", "inference.request_rate", "system.gpu"]},
+    {"type": "gpu", "attribute": "gpu.id", "from": "record",
+     "qualifier": "host.name", "qualifier_from": "resource", "kinds": ["system.gpu"]}
+  ],
+  "kind_rules": {
+    "metrics": [
+      {
+        "match": {"metric_name_prefix": "inference."},
+        "kind": {"from": "metric_name"},
+        "layout": "flat",
+        "include": ["value", "unit", "model"]
+      },
+      {"match": {"metric_name": "gpu.temperature"}, "kind": "system.gpu",
+       "value_field": "temperature_c", "merge_by": ["gpu.id"],
+       "include": ["temperature_c", "utilization", "memory_used_ratio", "power_w"]},
+      {"match": {"metric_name": "gpu.utilization"}, "kind": "system.gpu",
+       "value_field": "utilization", "merge_by": ["gpu.id"],
+       "include": ["temperature_c", "utilization", "memory_used_ratio", "power_w"]},
+      {"match": {"metric_name": "gpu.memory.utilization"}, "kind": "system.gpu",
+       "value_field": "memory_used_ratio", "merge_by": ["gpu.id"],
+       "include": ["temperature_c", "utilization", "memory_used_ratio", "power_w"]},
+      {"match": {"metric_name": "gpu.power"}, "kind": "system.gpu",
+       "value_field": "power_w", "merge_by": ["gpu.id"],
+       "include": ["temperature_c", "utilization", "memory_used_ratio", "power_w"]}
+    ]
+  }
+}

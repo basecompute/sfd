@@ -1,0 +1,28 @@
+id: token-consumption-anomaly
+version: 1
+description: Output token consumption far above an agent's baseline that request volume does not explain.
+scope:
+  entity_type: agent
+requires:
+  - genai.chat
+trigger:
+  detector: baseline-deviation
+  signal: genai.chat
+  field: 'attributes["gen_ai.usage.output_tokens"]'
+  aggregate: sum
+  window: 15m
+  relative_rise: 2.0
+  z_threshold: 6
+route:
+  severity: medium
+  sinks: [webhook]
+conditions:
+  - detector: chat-volume-stable
+    tolerance: 0.25
+finding:
+  type: ai.abnormal_token_consumption
+  title: "Abnormal token consumption by {entity}"
+  summary: "Output tokens {observed} per 15 minutes against an expected {expected} for {entity}, at a stable request volume."
+  hypothesis: "Looping or runaway generation by {entity}"
+  recommended_actions:
+    - Inspect the agent's recent conversations and stop criteria.

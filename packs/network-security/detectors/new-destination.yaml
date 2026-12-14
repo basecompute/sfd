@@ -1,0 +1,13 @@
+kind: detector
+id: new-destination
+description: A host exchanges data with a destination it has not used since its learning period.
+type: novelty
+config:
+  signal: network.flow
+  key: {entity: host}
+  value: {entity: destination}
+  where:
+    - {field: resp_bytes, gt: 0}
+  window: 1m
+  learning_period: 4h
+  alert_budget: {count: 3, per: 24h}

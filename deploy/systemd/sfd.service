@@ -1,0 +1,93 @@
+# Superfluid Defence daemon.
+#   /usr/local/bin/sfd, /usr/local/bin/nats-server      binaries
+#   /usr/share/sfd/packs                                the repository's packs/
+#   /etc/sfd/sfd.yaml  (root:sfd 0640)                  from config/sfd.production.example.yaml
+#   /etc/sfd/tls/, /etc/sfd/secrets/  (root:sfd 0750, files 0640)
+#   /etc/sfd/sfd.env   (optional)                       from sfd.env.example
+#   sfd.sysusers.conf -> /usr/lib/sysusers.d/sfd.conf   the dedicated `sfd` user
+
+[Unit]
+Description=Superfluid Defence daemon
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/sfd/sfd.yaml
+# A configuration error must not become a restart loop.
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=exec
+User=sfd
+Group=sfd
+UMask=0077
+WorkingDirectory=/var/lib/sfd
+
+# Optional environment: SFD_LOG (log filter).
+EnvironmentFile=-/etc/sfd/sfd.env
+
+# --offline: no model server is contacted from a pre-start check.
+ExecStartPre=/usr/local/bin/sfd config check --config /etc/sfd/sfd.yaml --offline
+ExecStart=/usr/local/bin/sfd run --config /etc/sfd/sfd.yaml --log-format json
+# SIGHUP re-reads the API listener's TLS certificate and key, nothing else.
+ExecReload=/bin/kill -HUP $MAINPID
+
+# Stop: SIGTERM to the daemon only. It drains within runtime.shutdown_drain (30s in the
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=45
+TimeoutStartSec=120
+
+Restart=on-failure
+RestartSec=5
+RestartPreventExitStatus=2 3 4
+
+# Listeners, the managed nats-server (JetStream file store) and SQLite all use descriptors.
+LimitNOFILE=65536
+LimitCORE=0
+# Placeholders, NOT a measured sizing (deploy/README.md, "Sizing").
+#MemoryMax=2G
+#TasksMax=512
+
+StateDirectory=sfd sfd-backups sfd-anchors
+StateDirectoryMode=0700
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ReadOnlyPaths=/etc/sfd
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+
+NoNewPrivileges=yes
+# No capability at all: every listener in the production example is above port 1024.
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+# sfd (Rust) and nats-server (Go) do not map writable+executable memory.
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+
+# AF_UNIX: worker-detector sockets and the journal. AF_INET/AF_INET6: listeners, the
+# loopback nats-server, outputs.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+# Outbound destinations are already deny-by-default in the daemon (egress.allow).
+#IPAddressDeny=any
+#IPAddressAllow=localhost 10.0.0.0/8
+
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+# @resources is deliberately left allowed: worker `rlimits` are applied with setrlimit.
+SystemCallFilter=~@privileged @obsolete @mount @reboot @swap @raw-io @module @debug @cpu-emulation @clock
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

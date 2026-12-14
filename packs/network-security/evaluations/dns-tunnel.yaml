@@ -1,0 +1,28 @@
+fixture: dns-tunnel
+description: The long-query burst becomes one deduplicated DNS tunnelling finding on 10.0.0.11.
+label: anomaly
+expect:
+  findings:
+    - type: security.suspected_dns_tunnelling
+      entity: {type: host, id: 10.0.0.11}
+      severity: medium
+      at: 2026-12-01T05:00:00Z
+      tolerance: 10m
+      delivered_to: [webhook]
+investigation:
+  note: "Contract test of the pack's investigator wiring with a scripted model (no real model): it checks what the orchestrator does with this pack's findings, grants and investigator for these decisions; it does not measure model quality."
+  escalation: all_local
+  cases:
+    - finding_type: security.suspected_dns_tunnelling
+      per_model:
+        small:
+          - {decision: dismiss, uncertainty: low, reason_summary: "Probably a software update check."}
+        stronger:
+          - {decision: dismiss, uncertainty: low, reason_summary: "Long names alone are not conclusive."}
+      expect:
+        analysis_state: complete
+        severity: unchanged
+        model_calls_per_investigation: {small: 1, stronger: 1}
+        escalation: {decision: approved, stage: deep-local, origin: detector}
+        assessments: [dismissal_of_mandatory_ignored, refutation]
+        hypotheses_contain: [refutation]

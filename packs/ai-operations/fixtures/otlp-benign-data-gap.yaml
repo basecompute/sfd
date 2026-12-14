@@ -1,0 +1,13 @@
+id: otlp-benign-data-gap
+description: "SYNTHETIC. The benign-data-gap scenario as an OpenTelemetry Collector file exporter writes it (GenAI spans): the same generated data as the benign-data-gap fixture, in OTLP/JSON, mapped by the pack-owned OTLP mapping."
+data: synthetic
+generator: {name: sfd-packs-ai-operations-v1, seed: 306, scenario: benign-data-gap}
+format: otlp_json
+tenant: fixture
+inputs:
+  - file: otlp-benign-data-gap.otlp.jsonl
+    source_id: otel-collector
+    otlp_mapping_file: mappings/otel-genai.otlp.json
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

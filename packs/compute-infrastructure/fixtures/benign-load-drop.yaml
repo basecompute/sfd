@@ -1,0 +1,17 @@
+id: benign-load-drop
+description: "SYNTHETIC. High-variance but normal: +-15 % diurnal demand and +-8 % sample noise on all nodes, GPUs at 75-88 C; node-4 demand halves 05:00-06:00 and its throughput follows. Preceded by a normal learning day (2026-11-30): volume-type baselines learn each key's first 24 h without judging it."
+data: synthetic
+generator: {name: sfd-packs-compute-v1, seed: 204, scenario: benign-load-drop}
+format: raw
+tenant: fixture
+inputs:
+  - file: benign-load-drop.metrics.jsonl
+    source_id: inference-metrics
+    mapping_file: mappings/inference-metrics.yaml
+    default_classification: internal
+  - file: benign-load-drop.gpu.jsonl
+    source_id: dcgm
+    mapping_file: mappings/gpu-metrics.yaml
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

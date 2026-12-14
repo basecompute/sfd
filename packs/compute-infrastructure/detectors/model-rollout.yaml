@@ -1,0 +1,10 @@
+kind: detector
+id: model-rollout
+description: A node starts serving a model revision it has not served before (a rollout), from the `model_revision` label of its throughput samples.
+type: novelty
+config:
+  signal: inference.throughput
+  key: {entity: inference_node}
+  value: {field: attributes.model_revision}
+  window: 1m
+  learning_period: 30m

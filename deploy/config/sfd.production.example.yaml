@@ -1,0 +1,215 @@
+# Superfluid Defence: production-oriented configuration (single node).
+#     sfd config check --config /etc/sfd/sfd.yaml --file --offline
+# Paths match deploy/Dockerfile, deploy/docker-compose.yml and deploy/systemd/sfd.service. Use
+# absolute paths (relative ones resolve against this file's directory).
+# Lines marked CHOOSE are decisions the operator must make.
+
+runtime:
+  deployment: single-node
+  tenant: CHANGE-ME               # CHOOSE: your tenant id. Do not change it after first start.
+  # local-only refuses every public address even when allowlisted. `external` is needed only for
+  # public destinations (hosted inference, SaaS webhooks); this file configures neither.
+  network_mode: local-only
+  shutdown_drain: 30s
+  health_log_interval: 60s
+
+state:
+  provider: sqlite
+  path: /var/lib/sfd/state.db     # its directory (/var/lib/sfd) is the data directory
+  durability: full                # `normal` trades durability on power loss for throughput
+  full_fsync: false
+  # Free space on the data directory's volume. Below `critical_below_bytes` the daemon refuses to
+  # start and health is critical (store.disk_space); below `warning_below_bytes` health warns.
+  disk_space:
+    warning_below_bytes: 5368709120
+    critical_below_bytes: 1073741824
+  # Scheduled online backups. The directory must be outside the data directory.
+  # CHOOSE: put this directory on a different disk and copy backups off the host.
+  backup:
+    directory: /var/lib/sfd-backups
+    every: 24h                    # back up when the newest backup is this old
+    keep: 7                       # newest sfd-backup-* directories kept
+    max_duration: 1h
+  # Keyed audit chain. Without key_ref the chain only detects accidental corruption, not a writer
+  # with database access who recomputes it.
+  audit:
+    key_ref: "secret://audit-key"
+    key_id: k1                    # change when rotating; move the old key to previous_keys
+    previous_keys: []             # [{key_id: k0, key_ref: secret://audit-key-old}]
+    verify_every: 10m
+    # Chain heads exported outside the data directory, compared at start. The directory must exist.
+    anchors: {path: /var/lib/sfd-anchors/anchors.jsonl, every: 5m}
+
+# Retention is ON by default and deletes data. These are the daemon's defaults, written out so that
+# each horizon is a decision.
+retention:
+  enabled: true
+  every: 1h
+  start_delay: 5m
+  observations: 30d
+  evidence: {excerpts: 30d, keep_active_finding_excerpts: true, expired_records: 90d, tombstones: 365d}
+  entities: 180d
+  findings: 365d                  # closed findings only
+  investigations: 90d
+  deliveries: 30d
+  change_feed: 7d
+  usage: 90d
+  cases: 365d                     # case memory: cases not updated for this long
+  audit: {max_age: none, keep_min_records: 1000}   # the audit log is kept entirely
+  processed_ids: {min_horizon: 7d}                 # at least stream.events.max_age
+  entity_state: 90d
+
+storage:
+  database: {soft: 8589934592, hard: 10737418240}
+  check_every: 1m
+  reclaim_every: 1h
+
+stream:
+  provider: nats-jetstream
+  endpoint: nats://127.0.0.1:4222
+  managed: true                   # the daemon spawns and supervises a loopback nats-server
+  server:
+    binary: /usr/local/bin/nats-server
+    sync: interval
+    startup_timeout: 15s
+  events:
+    max_age: 7d
+    max_messages: 1000000
+    max_bytes: 1073741824         # CHOOSE: JetStream store bound (1 GiB here), on the data volume
+    dedupe_window: 2m
+  # External NATS instead of the managed one (deploy/docker-compose.yml, profile `external-nats`).
+  # Off loopback, TLS is required and the endpoint needs an egress rule for the `nats` transport.
+  # stream:
+  #   provider: nats-jetstream
+  #   endpoint: tls://nats:4222
+  #   managed: false
+  #   credential_ref: secret://stream-token      # or nkey_ref, or creds_file
+  #   tls: {ca_files: [/etc/sfd/tls/nats-ca.pem]}
+  #   events: {max_age: 7d, max_messages: 1000000, max_bytes: 1073741824, dedupe_window: 2m}
+  #   - {host: nats, ports: [4222], class: private, transports: [nats]}
+  # and under secrets.grants the line `sfd config check` prints for stream:events.
+
+pipeline:
+  lateness:
+    allowed_lateness: 5m
+    idle_timeout: 15m
+  processor_time_budget: 10s
+  batch_time_budget: 30s
+  id_dedupe: {push: 1h, pull: none}
+  idle_flush_step: 60s
+  held_alert_after: 2m
+
+sources:
+  #     sfd tokens create --config /etc/sfd/sfd.yaml --name <sender> --scope ingest --source app-events
+  # CHOOSE: the id, the classification and the mapping for your records.
+  - id: app-events
+    type: http
+    listen: api
+    authentication: service_token     # the default, written out; never `none` in production
+    default_classification: confidential
+    mapping:
+      kind: {field: event_type, prefix: "app.", default: app.other}
+      event_time:
+        field: timestamp
+      entities:
+        - {type: user, field: user}
+
+# Where findings go. CHOOSE: your receiver.
+outputs:
+  - id: findings-webhook
+    type: webhook
+    endpoint: https://soar.internal.example/hooks/sfd
+    signing_secrets: ["secret://findings-webhook-signing"]
+    redaction: {max_classification: confidential, on_exceed: mark}
+    min_severity: medium
+    events: [finding.created, finding.updated, finding.resolved]
+  # ceiling: only public findings leave unless you raise `redaction.max_classification`.
+
+packs:
+  directory: /usr/share/sfd/packs     # the repository's packs/, installed read-only
+  enabled:
+    - id: network-security            # CHOOSE: the packs you have telemetry for
+  recommended_routes: {mode: ignore}  # only administrator routes (outputs above) apply
+
+# Deny by default: every outbound destination is listed here. Rules are per transport (omitted
+# `transports` means http/https only).
+egress:
+  allow:
+    - {host: soar.internal.example, ports: [443], class: private}
+
+# Secrets: one file per secret, named after the reference (secret://audit-key is the file
+# /etc/sfd/secrets/audit-key; one trailing newline is stripped). Environment secrets are
+# off: no env_prefix / env_allow. Each secret is served only to the consumers and
+# destinations granted here. This section is read from this FILE only; an API-written revision
+# cannot change it.
+secrets:
+  directory: /etc/sfd/secrets
+  grants:
+    - secret: "secret://audit-key"
+      consumers: ["state:audit"]
+    - secret: "secret://findings-webhook-signing"
+      consumers: ["output:findings-webhook"]
+      destinations: ["https://soar.internal.example:443"]
+
+# The API and dashboard (one listener). Any address beyond loopback requires TLS.
+web:
+  enabled: true
+  # 0.0.0.0 so that a container port mapping reaches it (the compose file publishes it on the host's
+  # loopback only). CHOOSE for systemd: the interface address to serve on.
+  listen: "0.0.0.0:8443"
+  authentication: required            # the only accepted value
+  # Re-read on SIGHUP and when the files change (`systemctl reload sfd`).
+  tls: {cert_file: /etc/sfd/tls/cert.pem, key_file: /etc/sfd/tls/key.pem, reload_interval: 60s}
+  # CHOOSE: the public name(s) of the dashboard. Requests with any other Host header get
+  # 421 (localhost, loopback IP literals and the listen address are always accepted).
+  allowed_hosts: [sfd.example.internal]
+  # First-run setup token lifetime. Left to be generated: it is printed on stderr at first start and
+  # written to /var/lib/sfd/setup-token (0600) while no user exists.
+  setup_token_ttl: 24h
+  session: {absolute: 12h, idle: 30m}
+  # trusted_proxies: [10.0.0.10]
+
+# Knowledge sources for investigations, and case memory.
+#     sfd knowledge import <id> <file> --config /etc/sfd/sfd.yaml
+# or keep the file at `path` up to date (re-read every `refresh`). CHOOSE which you keep.
+knowledge:
+  sources:
+    - {id: attack, kind: mitre_attack, mode: local, path: /var/lib/sfd/knowledge/enterprise-attack.json, refresh: 24h}
+    - {id: kev, kind: cisa_kev, mode: local, path: /var/lib/sfd/knowledge/known_exploited_vulnerabilities.json, refresh: 24h}
+    - {id: cve, kind: cve, mode: local, path: /var/lib/sfd/knowledge/cve, refresh: 24h}
+    - id: indicators
+      kind: indicator_feed
+      mode: local
+      path: /var/lib/sfd/knowledge/indicators.csv
+      format: {type: csv, columns: {indicator: indicator, kind: type, confidence: confidence}}
+    - {id: assets, kind: asset_inventory, path: /var/lib/sfd/knowledge/assets.csv}
+    - {id: facts, kind: environment_facts}        # sfd knowledge facts add|confirm|reject
+    - {id: runbooks, kind: runbooks, path: /var/lib/sfd/knowledge/runbooks}
+    # runtime.network_mode: external. Adding it is a confirmed change:
+    #   - {id: kev, kind: cisa_kev, url: "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json", refresh: 24h}
+    # A LIVE lookup sends the indicator being looked up (and only it) to the provider when an
+    # investigation asks. Off unless written; a confirmed change like adding an output.
+    # destinations: [https://reputation.example.org]}.
+    #   - id: reputation
+    #     kind: http_lookup
+    #     enabled: true
+    #     mode: live
+    #     max_classification: internal   # indicators from data above this are never sent
+    #     lookup:
+    #       url_template: "https://reputation.example.org/v1/{kind}/{indicator}"
+    #       kinds: [ip, domain, sha256]
+    #       found: /data/known
+    #       fields: {score: /data/score, verdict: /data/verdict}
+    #     header: {name: X-Api-Key, secret: secret://reputation-key}
+    #     cache_ttl: 24h
+    #     negative_cache_ttl: 1h
+  cases: {enabled: true, max_rows: 20000}
+  proposed_facts: {enabled: false}    # CHOOSE: let model stages propose facts for an operator to confirm
+  # never_send: {domain_suffixes: [corp.example.org], cidrs: [198.51.100.0/24]}
+
+# No `inference` section: no model calls at all (local or hosted); findings stay `analysis_state:
+# not_requested`. Hosted inference would additionally need
+# runtime.network_mode: external, an egress rule and an allowing policy: none are set.
+
+# Optional out-of-process Python worker detectors (sdk/python). Adding a `workers:` entry is code
+# execution as the daemon's user and is process isolation, NOT a sandbox.

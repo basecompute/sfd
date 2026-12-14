@@ -1,0 +1,41 @@
+{
+  "split": {"fields": ["items"]},
+  "derive": [
+    {"key": "resource_ref", "from": ["objectRef.resource", "objectRef.namespace", "objectRef.name"], "join": "/"}
+  ],
+  "kind": "k8s.audit",
+  "event_time": {
+    "field": "requestReceivedTimestamp",
+    "fallback_fields": ["stageTimestamp", "timestamp"],
+    "formats": ["rfc3339", "iso8601"]
+  },
+  "entities": [
+    {"type": "user", "field": "user.username"},
+    {"type": "user", "field": "impersonatedUser.username"},
+    {"type": "k8s.namespace", "field": "objectRef.namespace"},
+    {"type": "k8s.resource", "field": "resource_ref"},
+    {"type": "ip", "field": "sourceIPs"}
+  ],
+  "rules": [
+    {
+      "when": [{"field": "user.username", "prefix": "system:serviceaccount:"}],
+      "entities": [
+        {"type": "k8s.service_account", "field": "user.username"},
+        {"type": "user", "field": "impersonatedUser.username"},
+        {"type": "k8s.namespace", "field": "objectRef.namespace"},
+        {"type": "k8s.resource", "field": "resource_ref"},
+        {"type": "ip", "field": "sourceIPs"}
+      ]
+    }
+  ],
+  "attributes": {
+    "include": [
+      "verb", "stage", "level", "auditID", "requestURI", "user.username", "user.groups",
+      "impersonatedUser.username", "objectRef.resource", "objectRef.subresource",
+      "objectRef.namespace", "objectRef.name", "objectRef.apiGroup", "objectRef.apiVersion",
+      "responseStatus.code", "responseStatus.reason", "userAgent", "sourceIPs", "annotations"
+    ]
+  },
+  "identity": {"basis": "auto", "native_id_field": "auditID", "scope": ["stage"]},
+  "classification": {"default": "confidential"}
+}

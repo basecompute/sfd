@@ -1,0 +1,34 @@
+kind: cel-rules
+id: thermal-rules
+version: 1
+description: Deterministic accelerator health rules.
+rules:
+  - id: gpu-thermal-throttle
+    version: 1
+    description: GPU temperature at or above 90 C in at least 4 samples within 10 minutes.
+    kinds: [system.gpu]
+    condition: double(attributes.temperature_c) >= 90.0
+    severity: high
+    mandatory: true
+    signal: compute-infrastructure.gpu-thermal
+    evidence:
+      entities: [inference_node, gpu]
+      fields: [attributes.temperature_c]
+    threshold:
+      count: 4
+      window: 10m
+      group_by: [entity.inference_node]
+  - id: gpu-memory-exhaustion
+    version: 1
+    description: GPU memory at or above 98 % in at least 4 samples within 10 minutes.
+    kinds: [system.gpu]
+    condition: double(attributes.memory_used_ratio) >= 0.98
+    severity: medium
+    signal: compute-infrastructure.gpu-memory
+    evidence:
+      entities: [inference_node, gpu]
+      fields: [attributes.memory_used_ratio]
+    threshold:
+      count: 4
+      window: 10m
+      group_by: [entity.inference_node]

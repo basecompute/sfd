@@ -1,0 +1,23 @@
+fixture: otlp-exfil-burst
+description: The OTLP (Collector) form of exfil-burst meets the same expectations. The burst becomes one volume finding, one new-destination finding and one corroborated exfiltration finding, all on 10.0.0.13 and delivered to the webhook.
+label: anomaly
+expect:
+  findings:
+    - type: security.suspected_data_exfiltration
+      entity: {type: host, id: 10.0.0.13}
+      severity: high
+      at: 2026-12-01T05:30:00Z
+      tolerance: 15m
+      delivered_to: [webhook]
+    - type: security.unusual_outbound_volume
+      entity: {type: host, id: 10.0.0.13}
+      severity: medium
+      at: 2026-12-01T05:30:00Z
+      tolerance: 15m
+      delivered_to: [webhook]
+    - type: network.new_destination
+      entity: {type: destination, id: 198.51.100.77}
+      severity: low
+      at: 2026-12-01T05:30:00Z
+      tolerance: 5m
+      delivered_to: [webhook]

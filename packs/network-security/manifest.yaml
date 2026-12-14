@@ -1,0 +1,71 @@
+id: network-security
+version: 0.1.0
+runtime_contract: '1.x'
+description: >-
+  Outbound volume deviations, new destinations, recurring (beacon-like) connections, scans,
+  floods, persistent failed connections and DNS tunnelling indicators over Zeek or Suricata
+  flow and DNS metadata, with a corroborating
+  correlation for suspected data exfiltration; IDS alerts (Suricata) and Zeek notices as
+  findings (high severity) or corroboration (the rest).
+requires:
+  event_kinds: [network.flow, dns.query]
+optional:
+  event_kinds: [ids.alert, ids.notice]
+capabilities:
+  - state.read_write: network-security
+  - evidence.query: sfd
+  - inference: investigator
+  - finding.emit
+components:
+  detectors: [outbound-volume, new-destination, recurring-connection, unanswered-fan-out, failed-connections, dns-rules, dns-sigma, ids-rules]
+  correlations: [exfil-corroboration, ids-corroboration]
+  policies: [network-findings, network-routing]
+  investigators: [network-incident-investigator]
+default_investigator: network-incident-investigator
+entities:
+  - type: host
+    description: An internal host, identified by its address.
+  - type: destination
+    introduced: true
+    description: A remote endpoint a host connects to.
+relationships:
+  - kind: connects_to
+    between: [host, destination]
+    introduced: true
+attack:
+  - technique: T1048
+    name: Exfiltration Over Alternative Protocol
+    components: [outbound-volume, exfil-corroboration]
+  - technique: T1041
+    name: Exfiltration Over C2 Channel
+    components: [exfil-corroboration]
+  - technique: T1071
+    name: Application Layer Protocol
+    components: [recurring-connection, failed-connections]
+  - technique: T1046
+    name: Network Service Discovery
+    components: [unanswered-fan-out]
+  - technique: T1498
+    name: Network Denial of Service
+    components: [unanswered-fan-out]
+  - technique: T1071.004
+    name: "Application Layer Protocol: DNS"
+    components: [dns-rules]
+  - technique: T1568.002
+    name: "Dynamic Resolution: Domain Generation Algorithms"
+    components: [dns-sigma]
+resources:
+  max_keys_per_detector: 50000
+display:
+  label: Network security
+  summary: Flow and DNS anomalies from passive network metadata.
+  entity_types: {host: Host, destination: Destination}
+  filterable_fields: [attributes.proto, attributes.service, attributes.query]
+  summary_metrics:
+    - {id: exfiltration, label: Suspected exfiltration, finding_type: security.suspected_data_exfiltration}
+    - {id: beaconing, label: Suspected beaconing, finding_type: security.suspected_beaconing}
+    - {id: scans, label: Scanning hosts, finding_type: security.port_scan}
+  charts:
+    - {type: time_series, title: Outbound bytes per host, signal: network-security.outbound-volume, entity_type: host}
+    - {type: entity_graph, title: Host to destination connections, entity_type: host}
+    - {type: table, title: New destinations, signal: network-security.new-destination}

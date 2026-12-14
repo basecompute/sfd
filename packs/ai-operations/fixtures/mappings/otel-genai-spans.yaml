@@ -1,0 +1,17 @@
+kind:
+  field: /gen_ai.operation.name
+  prefix: "genai."
+event_time:
+  field: start_time
+  formats: [rfc3339]
+entities:
+  - {type: agent, field: /gen_ai.agent.id, required: true}
+  - {type: tool, field: /gen_ai.tool.name}
+  - {type: model, field: /gen_ai.request.model}
+attributes:
+  exclude: [trace_id, span_id, labels]
+identity:
+  basis: native
+  native_id_field: span_id
+classification:
+  field: labels.classification

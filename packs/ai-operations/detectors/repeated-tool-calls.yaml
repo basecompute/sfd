@@ -1,0 +1,9 @@
+kind: detector
+id: repeated-tool-calls
+description: One agent calls one tool far more often than any normal workflow does.
+type: rate
+config:
+  signal: genai.execute_tool
+  key: {entity: agent, dimension: {entity: tool}}
+  window: 5m
+  above: 40

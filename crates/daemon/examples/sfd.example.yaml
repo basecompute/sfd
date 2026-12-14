@@ -1,0 +1,281 @@
+# Relative paths are resolved against this file's directory. Durations take a unit: 250ms, 30s, 5m,
+# 2h, 7d.
+
+runtime:
+  deployment: single-node
+  tenant: acme
+  network_mode: local-only
+  shutdown_drain: 10s
+  health_log_interval: 60s
+
+state:
+  provider: sqlite
+  path: ./data/state.db          # its directory is the data directory
+  durability: full
+  full_fsync: false
+  # wal_size_limit: 67108864       # bytes the -wal file is truncated to after a checkpoint
+  # Scheduled backups (outside the data directory; failures and overdue: store.backup).
+  # backup:
+  #   directory: /var/backups/sfd
+  #   every: 24h                   # back up when the newest backup is this old
+  #   keep: 7
+  # Audit-chain integrity. Without key_ref the chain is unkeyed: it detects accidental corruption,
+  # not a writer with database access who recomputes the chain.
+  # audit:
+  #   key_ref: secret://audit-key  # >= 32 bytes; grant it to consumer state:audit
+  #   key_id: k1                   # change when rotating; keep the old key under previous_keys
+  #   previous_keys: []            # [{key_id: k0, key_ref: secret://audit-key-old}]
+  #   verify_every: 10m
+  #   anchors: {path: /var/lib/sfd-anchors/anchors.jsonl, every: 5m}
+
+# Retention per data class (defaults shown; `none` keeps a class forever). The audit log is kept
+# entirely unless audit.max_age is set (at least 30d).
+# retention:
+#   every: 1h
+#   start_delay: 5m
+#   age_by: write_time           # observations/entities by when stored (or event_time)
+#   observations: 30d
+#   evidence: {excerpts: 30d, keep_active_finding_excerpts: true, expired_records: 90d, tombstones: 365d}
+#   entities: 180d
+#   findings: 365d               # closed findings
+#   investigations: 90d          # finished investigations
+#   deliveries: 30d              # delivered or dead
+#   change_feed: 7d
+#   usage: 90d
+#   audit: {max_age: none, keep_min_records: 1000}
+#   processed_ids: {min_horizon: 7d}   # at least stream.events.max_age
+#   entity_state: 90d            # core's entity activity records
+#   kv_namespaces: {}            # {namespace: {max_age: 30d, max_entries: 100000}}
+#   budget: {batch_rows: 500, max_transaction: 50ms, max_run: 30s, max_rows_per_run: 100000}
+
+# storage:
+#   database: {soft: 8589934592, hard: 10737418240}
+#   tenant_total: {soft: 4294967296, hard: 6442450944}
+#   tenant_class: {raw_events: {soft: 536870912, hard: 1073741824}}
+#   check_every: 1m
+#   reclaim_every: 1h            # return free pages to the file system (`none`: never)
+#   reclaim_max: 5s
+
+stream:
+  provider: nats-jetstream
+  endpoint: nats://127.0.0.1:4222
+  managed: true                  # spawn and supervise a loopback nats-server
+  server:
+    binary: nats-server          # looked up on PATH
+    sync: interval               # or `always`: sync every event before acknowledging it
+                                 # (power-loss safe, but limits throughput)
+    startup_timeout: 15s
+  events:
+    max_age: 7d
+    max_messages: 1000000
+    max_bytes: 1073741824
+    dedupe_window: 2m
+
+pipeline:
+  lateness:
+    allowed_lateness: 5m
+    idle_timeout: 15m
+  # max_future_skew: 5m
+  processor_time_budget: 10s
+  batch_time_budget: 30s
+  id_dedupe: {push: 1h, pull: none}
+  idle_flush_step: 60s
+  held_alert_after: 2m
+
+sources:
+  - id: local-network
+    type: jsonl
+    path: ./data/conn.jsonl
+    mode: follow
+    default_classification: internal
+    lateness:
+      allowed_lateness: 1m
+    format:
+      json:
+        kind: network.flow
+        event_time:
+          field: ts
+          formats: [rfc3339, epoch_seconds]
+        entities:
+          - {type: host, field: id.orig_h, required: true}
+          - {type: host, field: id.resp_h}
+        identity:
+          basis: auto
+          native_id_field: uid
+
+  - id: app-events
+    type: http
+    listen: 127.0.0.1:8088
+    authentication: service_token
+    default_classification: confidential
+    mapping:
+      kind: {field: event_type, prefix: "app.", default: app.other}
+      event_time:
+        field: timestamp
+      entities:
+        - {type: user, field: user}
+
+  # - {id: zeek-conn, type: jsonl, path: /opt/zeek/logs/current/conn.log, mode: follow,
+  #    log_type_field: _path, format: {json: {preset: zeek}}}
+  # - {id: zeek-dns, type: jsonl, path: /opt/zeek/logs/current/dns.log, mode: follow,
+  #    log_type_field: _path, format: {json: {preset: zeek}}}
+  # - {id: eve, type: jsonl, path: /var/log/suricata/eve.json, mode: follow,
+  #    format: {json: {preset: suricata}}}
+  # - {id: firewall, type: syslog, tcp: 0.0.0.0:6514, allow_peers: [10.0.0.0/24],
+  #    mapping: {preset: cef}}
+  # - {id: cloudtrail, type: kafka, bootstrap: [kafka-1.internal:9093],
+  #    tls: {ca_file: /etc/sfd/kafka-ca.pem},
+  #    topics: [{name: cloudtrail, format: {json: {preset: cloudtrail}}}]}
+
+# Where findings go. Output types: webhook, slack, otlp, pagerduty, splunk, teams,
+# opsgenie, elasticsearch, jira, servicenow, syslog, email (crates/connectors/README.md).
+outputs:
+  - id: local-workflow
+    type: webhook
+    endpoint: http://127.0.0.1:9000/findings
+    signing_secrets: [secret://local-workflow-signing]
+    redaction: {max_classification: confidential, on_exceed: mark}
+    min_severity: medium                    # routing keys: severity, packs, types, events
+    events: [finding.created, finding.updated, finding.resolved]
+  # - {id: oncall, type: pagerduty, routing_key: secret://pagerduty-routing-key}
+  #   # allow {host: events.pagerduty.com, ports: [443], class: public};
+  #   # grant secret://pagerduty-routing-key to output:oncall at https://events.pagerduty.com:443
+  # - {id: siem, type: splunk, endpoint: https://splunk.internal:8088,
+  #    token: secret://splunk-hec-token, index: security}
+  #   # grant to output:siem at https://splunk.internal:8088
+  # - {id: soc-channel, type: teams, endpoint: https://prod-12.westus.logic.azure.com,
+  #    webhook_url: secret://teams-soc-webhook}
+  # - {id: genie, type: opsgenie, api_key: secret://opsgenie-api-key, region: eu}
+  #   # grant at https://api.eu.opsgenie.com:443 (us: https://api.opsgenie.com:443)
+  # - {id: es, type: elasticsearch, endpoint: https://es.internal:9200, index: sfd-findings,
+  #    auth: {type: api_key, api_key: secret://es-api-key}}
+  # - {id: tickets, type: jira, base_url: https://acme.atlassian.net, project_key: SEC,
+  #    auth: {type: basic, username: sfd-bot@acme.example, token: secret://jira-api-token}}
+  # - {id: itsm, type: servicenow, instance_url: https://acme.service-now.com,
+  #    auth: {type: basic, username: sfd.integration, password: secret://snow-password}}
+  # - {id: siem-syslog, type: syslog, host: siem.internal, format: cef}   # TLS on 6514
+  #   # allow {host: siem.internal, ports: [6514], class: private, transports: [syslog]}
+  # - {id: soc-mail, type: email, host: smtp.internal, from: sfd@acme.example,
+  #    to: [soc@acme.example], username: sfd@acme.example, password: secret://smtp-password}
+  #   # allow {host: smtp.internal, ports: [587], class: private, transports: [smtp]};
+  #   # grant secret://smtp-password to output:soc-mail at smtp://smtp.internal:587
+
+# Intelligence packs.
+packs:
+  directory: ../../../packs                 # the repository's packs
+  enabled:
+    - id: network-security
+  recommended_routes: {mode: ignore}
+
+# Deny by default: every destination must be allowlisted. `local-only` (runtime.network_mode)
+# refuses public addresses even when allowlisted.
+egress:
+  allow:
+    - {host: 127.0.0.1, ports: [9000], class: loopback}
+    - {host: 127.0.0.1, ports: [8453], class: loopback}   # the local Superfluid model server
+    # Rules are per transport: omitted `transports` means [http] (HTTP and HTTPS). A Kafka or NATS
+    # source needs its own rule naming the transport and its ports, e.g.
+    # - {host: kafka-1.internal, ports: [9093], class: private, transports: [kafka]}
+    # (unencrypted connections off loopback also need `allow_plaintext: true`).
+
+# Secrets: values from files in `directory` (confined to it, links resolved), then from
+# environment variables `<env_prefix><NAME>` for the names listed in `env_allow` only. Each secret
+# is served only to the consumers and destinations `grants` names.
+secrets:
+  directory: ./secrets
+  env_prefix: SFD_SECRET_
+  env_allow: [secret://local-workflow-signing]   # $SFD_SECRET_LOCAL_WORKFLOW_SIGNING
+  grants:
+    - secret: secret://local-workflow-signing
+      consumers: [output:local-workflow]
+      destinations: [http://127.0.0.1:9000]
+    - secret: secret://datacentre-api-key
+      consumers: [inference-provider:datacentre]
+      destinations: [https://inference.internal:443]
+
+# The API and dashboard (one listener). Loopback without TLS is allowed; any other address requires
+# `tls: {cert_file, key_file}` (re-read on SIGHUP and when the files change).
+web:
+  enabled: true
+  listen: "127.0.0.1:8081"
+  authentication: required                 # the only accepted value
+  session: {absolute: 12h, idle: 30m}
+
+inference:
+  providers:
+    local:
+      type: superfluid
+      endpoint: http://127.0.0.1:8453
+      trust_zone: local
+      enabled: true
+    datacentre:
+      type: openai-compatible
+      endpoint: https://inference.internal/v1
+      trust_zone: private-datacentre
+      credential_ref: secret://datacentre-api-key
+      enabled: false
+
+response:
+  automatic_remediation: false
+
+#   inference.gate_only_roles: [deep]        # roles only escalation stages may call
+#   investigations.pack_roles: {"*": [investigator], network-security: [investigator]}
+#   investigations.pack_scopes: {"*": [sfd], compute-infrastructure: [sfd, metrics]}
+#   investigations.builtin_full_visibility: false   # the deployment-level investigator sees
+#                                                   # every pack's observations only when true
+#   packs.cross_pack_reads: {network-security: [ai-operations.some-signal]}
+
+# Investigations of findings by local models (needs an `inference` section; see the README).
+# investigations:
+#   max_duration: 600s           # wall clock per investigation (gates new work)
+#   duration_floor: 300s         # floor under an investigator's own limits.max_duration
+#   triage: {call_timeout: 240s} # one triage model call
+# inference.escalation.stages[*].timeout sets a deeper stage's own call timeout.
+
+# Harmless activity (see the README, "Operational context and the likely-benign disposition").
+# investigations:
+#   benign_disposition:
+#     enabled: true              # default
+#     lookback: 30d
+#     min_occurrences: 5
+#     min_distinct_days: 5
+#     time_of_day_tolerance: 1h
+#     magnitude_factor: 2.0
+#     change_records: true       # honour change records from sources trusted for context
+#     max_change_window: 24h
+# sources:
+#   - id: ci
+#     type: http
+#     listen: 127.0.0.1:8089
+#     trusted_for_context: true
+#     mapping: {kind: {field: event_type, default: ops.change}, event_time: {field: timestamp}}
+
+# Out-of-process worker detectors (see the README, "Worker detectors").
+# workers:
+#   - detector_id: dns-tunnel-entropy
+#     command: /opt/sfd/sdk/python/.venv/bin/python
+#     args: ["-m", "sfd_worker", "serve", "sfd_detectors.dns_tunnel:DnsTunnelDetector"]
+#     env: {PYTHONPATH: /opt/sfd/sdk/python/src}   # names only are shown by `config check`
+#     config: {window_seconds: 300, min_suspicious_queries: 20}
+#     rlimits: {cpu_seconds: 86400, open_files: 256}
+# worker_detectors:
+#   - detector_id: dns-tunnel-entropy
+#     sources: [local-network]           # default: every source
+#     event_kinds: [dns.query]
+#     rules:
+#       - id: dns-tunnel
+#         signal: dns.tunnel.high_entropy_subdomains
+#         finding:
+#           type: security.dns_tunnel_suspected
+#           title: "Possible DNS tunnelling from {entity}"
+#           summary: "High-entropy subdomains: {observed}"
+#           severity: {fixed: high}
+#       # Version 2 of the detector reports evicted windows (lost coverage): a low finding.
+#       # Findings carry the pack id `worker-dns-tunnel-entropy` (one per worker).
+#       - id: dns-coverage
+#         signal: dns.tunnel.coverage_degraded
+#         finding:
+#           type: detection.coverage_degraded
+#           title: "DNS tunnel detection lost coverage near {entity}"
+#           summary: "Open DNS windows were evicted: {observed}"
+#           severity: {fixed: low}

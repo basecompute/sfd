@@ -1,0 +1,22 @@
+fixture: new-host-daytime-transfer
+description: A host's first activity in an hour of its first day (after the 3-hour warm-up) is a ~4 GB copy to a never-seen destination; the volume baseline judges it against the host's global baseline and raises the volume and corroborated exfiltration findings.
+label: anomaly
+expect:
+  findings:
+    - type: security.unusual_outbound_volume
+      entity: {type: host, id: 10.0.0.13}
+      severity: medium
+      at: 2026-12-01T06:00:00Z
+      tolerance: 15m
+      delivered_to: [webhook]
+    - type: network.new_destination
+      entity: {type: destination, id: 198.51.100.89}
+      severity: low
+      at: 2026-12-01T06:00:00Z
+      tolerance: 5m
+    - type: security.suspected_data_exfiltration
+      entity: {type: host, id: 10.0.0.13}
+      severity: high
+      at: 2026-12-01T06:00:00Z
+      tolerance: 15m
+      delivered_to: [webhook]

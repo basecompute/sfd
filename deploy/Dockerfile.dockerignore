@@ -1,0 +1,31 @@
+# Build-context filter for deploy/Dockerfile.
+#     docker build -f deploy/Dockerfile .
+# run from the repository root.
+# Allowlist: everything is excluded, then only what the build copies is let back in.
+*
+
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!crates
+!web
+!packs
+
+# Never send build output, dependencies, local state or secrets.
+**/target
+**/node_modules
+web/dist
+web/coverage
+web/test-results
+web/playwright-report
+web/blob-report
+web/.vite
+**/*.tsbuildinfo
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/.env
+**/.env.*
+**/.DS_Store
+**/*.pem
+**/*.key

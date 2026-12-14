@@ -1,0 +1,16 @@
+fixture: otlp-unexpected-tool-access
+description: The OTLP (Collector) form of unexpected-tool-access meets the same expectations. The privileged tool call is a mandatory high finding; the first use of the tool is a new-tool finding. Neither depends on the captured arguments.
+label: anomaly
+expect:
+  findings:
+    - type: ai.privileged_tool_call
+      entity: {type: tool, id: shell_exec}
+      severity: high
+      at: 2026-12-01T05:10:00Z
+      tolerance: 2m
+      delivered_to: [webhook]
+    - type: ai.new_tool_use
+      entity: {type: tool, id: shell_exec}
+      severity: low
+      at: 2026-12-01T05:10:00Z
+      tolerance: 2m

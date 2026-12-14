@@ -1,0 +1,13 @@
+id: zeek-native-notices
+description: "SYNTHETIC. The benign-high-variance scenario as Zeek JSON streaming logs through the shipped zeek preset, plus notice.log entries: SSH::Password_Guessing by 10.0.0.11 at 03:10 and again at 03:40, and Scan::Port_Scan by 10.0.0.12 at 05:00 (10.0.0.12 has no anomaly)."
+data: synthetic
+generator: {name: sfd-packs-network-v1, seed: 104, scenario: benign-high-variance+notices}
+format: raw
+tenant: fixture
+inputs:
+  - file: zeek-native-notices.zeek.jsonl
+    source_id: zeek
+    mapping: {preset: zeek}
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

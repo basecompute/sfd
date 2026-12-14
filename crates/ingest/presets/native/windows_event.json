@@ -1,0 +1,966 @@
+{
+ "derive": [
+  {
+   "key": "EventID",
+   "from": [
+    "winlog.event_id",
+    "event.code",
+    "EventID",
+    "System.EventID"
+   ],
+   "transform": "integer"
+  },
+  {
+   "key": "Channel",
+   "from": [
+    "winlog.channel",
+    "Channel",
+    "System.Channel"
+   ]
+  },
+  {
+   "key": "Provider",
+   "from": [
+    "winlog.provider_name",
+    "ProviderName",
+    "SourceName",
+    "System.Provider.Name"
+   ]
+  },
+  {
+   "key": "Computer",
+   "from": [
+    "winlog.computer_name",
+    "host.name",
+    "Hostname",
+    "Computer",
+    "System.Computer"
+   ]
+  },
+  {
+   "key": "RecordNumber",
+   "from": [
+    "winlog.record_id",
+    "RecordNumber",
+    "EventRecordID",
+    "System.EventRecordID"
+   ],
+   "transform": "text"
+  },
+  {
+   "key": "Message",
+   "from": [
+    "message",
+    "Message"
+   ]
+  },
+  {
+   "key": "Image",
+   "from": [
+    "winlog.event_data.Image",
+    "EventData.Image",
+    "Image"
+   ]
+  },
+  {
+   "key": "CommandLine",
+   "from": [
+    "winlog.event_data.CommandLine",
+    "EventData.CommandLine",
+    "CommandLine"
+   ]
+  },
+  {
+   "key": "ParentImage",
+   "from": [
+    "winlog.event_data.ParentImage",
+    "EventData.ParentImage",
+    "ParentImage"
+   ]
+  },
+  {
+   "key": "ParentCommandLine",
+   "from": [
+    "winlog.event_data.ParentCommandLine",
+    "EventData.ParentCommandLine",
+    "ParentCommandLine"
+   ]
+  },
+  {
+   "key": "ProcessId",
+   "from": [
+    "winlog.event_data.ProcessId",
+    "EventData.ProcessId",
+    "ProcessId"
+   ],
+   "transform": "integer"
+  },
+  {
+   "key": "ParentProcessId",
+   "from": [
+    "winlog.event_data.ParentProcessId",
+    "EventData.ParentProcessId",
+    "ParentProcessId"
+   ],
+   "transform": "integer"
+  },
+  {
+   "key": "ProcessGuid",
+   "from": [
+    "winlog.event_data.ProcessGuid",
+    "EventData.ProcessGuid",
+    "ProcessGuid"
+   ]
+  },
+  {
+   "key": "ParentProcessGuid",
+   "from": [
+    "winlog.event_data.ParentProcessGuid",
+    "EventData.ParentProcessGuid",
+    "ParentProcessGuid"
+   ]
+  },
+  {
+   "key": "User",
+   "from": [
+    "winlog.event_data.User",
+    "EventData.User",
+    "User"
+   ]
+  },
+  {
+   "key": "IntegrityLevel",
+   "from": [
+    "winlog.event_data.IntegrityLevel",
+    "EventData.IntegrityLevel",
+    "IntegrityLevel"
+   ]
+  },
+  {
+   "key": "Hashes",
+   "from": [
+    "winlog.event_data.Hashes",
+    "EventData.Hashes",
+    "Hashes"
+   ]
+  },
+  {
+   "key": "CurrentDirectory",
+   "from": [
+    "winlog.event_data.CurrentDirectory",
+    "EventData.CurrentDirectory",
+    "CurrentDirectory"
+   ]
+  },
+  {
+   "key": "OriginalFileName",
+   "from": [
+    "winlog.event_data.OriginalFileName",
+    "EventData.OriginalFileName",
+    "OriginalFileName"
+   ]
+  },
+  {
+   "key": "Company",
+   "from": [
+    "winlog.event_data.Company",
+    "EventData.Company",
+    "Company"
+   ]
+  },
+  {
+   "key": "Description",
+   "from": [
+    "winlog.event_data.Description",
+    "EventData.Description",
+    "Description"
+   ]
+  },
+  {
+   "key": "Product",
+   "from": [
+    "winlog.event_data.Product",
+    "EventData.Product",
+    "Product"
+   ]
+  },
+  {
+   "key": "LogonId",
+   "from": [
+    "winlog.event_data.LogonId",
+    "EventData.LogonId",
+    "LogonId"
+   ]
+  },
+  {
+   "key": "TargetFilename",
+   "from": [
+    "winlog.event_data.TargetFilename",
+    "EventData.TargetFilename",
+    "TargetFilename"
+   ]
+  },
+  {
+   "key": "CreationUtcTime",
+   "from": [
+    "winlog.event_data.CreationUtcTime",
+    "EventData.CreationUtcTime",
+    "CreationUtcTime"
+   ]
+  },
+  {
+   "key": "TargetObject",
+   "from": [
+    "winlog.event_data.TargetObject",
+    "EventData.TargetObject",
+    "TargetObject"
+   ]
+  },
+  {
+   "key": "Details",
+   "from": [
+    "winlog.event_data.Details",
+    "EventData.Details",
+    "Details"
+   ]
+  },
+  {
+   "key": "EventType",
+   "from": [
+    "winlog.event_data.EventType",
+    "EventData.EventType",
+    "EventType"
+   ]
+  },
+  {
+   "key": "DestinationIp",
+   "from": [
+    "winlog.event_data.DestinationIp",
+    "EventData.DestinationIp",
+    "DestinationIp"
+   ]
+  },
+  {
+   "key": "DestinationPort",
+   "from": [
+    "winlog.event_data.DestinationPort",
+    "EventData.DestinationPort",
+    "DestinationPort"
+   ],
+   "transform": "integer"
+  },
+  {
+   "key": "DestinationHostname",
+   "from": [
+    "winlog.event_data.DestinationHostname",
+    "EventData.DestinationHostname",
+    "DestinationHostname"
+   ]
+  },
+  {
+   "key": "SourceIp",
+   "from": [
+    "winlog.event_data.SourceIp",
+    "EventData.SourceIp",
+    "SourceIp"
+   ]
+  },
+  {
+   "key": "SourcePort",
+   "from": [
+    "winlog.event_data.SourcePort",
+    "EventData.SourcePort",
+    "SourcePort"
+   ],
+   "transform": "integer"
+  },
+  {
+   "key": "SourceHostname",
+   "from": [
+    "winlog.event_data.SourceHostname",
+    "EventData.SourceHostname",
+    "SourceHostname"
+   ]
+  },
+  {
+   "key": "Protocol",
+   "from": [
+    "winlog.event_data.Protocol",
+    "EventData.Protocol",
+    "Protocol"
+   ]
+  },
+  {
+   "key": "Initiated",
+   "from": [
+    "winlog.event_data.Initiated",
+    "EventData.Initiated",
+    "Initiated"
+   ]
+  },
+  {
+   "key": "QueryName",
+   "from": [
+    "winlog.event_data.QueryName",
+    "EventData.QueryName",
+    "QueryName"
+   ]
+  },
+  {
+   "key": "QueryResults",
+   "from": [
+    "winlog.event_data.QueryResults",
+    "EventData.QueryResults",
+    "QueryResults"
+   ]
+  },
+  {
+   "key": "QueryStatus",
+   "from": [
+    "winlog.event_data.QueryStatus",
+    "EventData.QueryStatus",
+    "QueryStatus"
+   ]
+  },
+  {
+   "key": "ImageLoaded",
+   "from": [
+    "winlog.event_data.ImageLoaded",
+    "EventData.ImageLoaded",
+    "ImageLoaded"
+   ]
+  },
+  {
+   "key": "Signed",
+   "from": [
+    "winlog.event_data.Signed",
+    "EventData.Signed",
+    "Signed"
+   ]
+  },
+  {
+   "key": "Signature",
+   "from": [
+    "winlog.event_data.Signature",
+    "EventData.Signature",
+    "Signature"
+   ]
+  },
+  {
+   "key": "SignatureStatus",
+   "from": [
+    "winlog.event_data.SignatureStatus",
+    "EventData.SignatureStatus",
+    "SignatureStatus"
+   ]
+  },
+  {
+   "key": "SourceImage",
+   "from": [
+    "winlog.event_data.SourceImage",
+    "EventData.SourceImage",
+    "SourceImage"
+   ]
+  },
+  {
+   "key": "TargetImage",
+   "from": [
+    "winlog.event_data.TargetImage",
+    "EventData.TargetImage",
+    "TargetImage"
+   ]
+  },
+  {
+   "key": "GrantedAccess",
+   "from": [
+    "winlog.event_data.GrantedAccess",
+    "EventData.GrantedAccess",
+    "GrantedAccess"
+   ]
+  },
+  {
+   "key": "CallTrace",
+   "from": [
+    "winlog.event_data.CallTrace",
+    "EventData.CallTrace",
+    "CallTrace"
+   ]
+  },
+  {
+   "key": "PipeName",
+   "from": [
+    "winlog.event_data.PipeName",
+    "EventData.PipeName",
+    "PipeName"
+   ]
+  },
+  {
+   "key": "StartAddress",
+   "from": [
+    "winlog.event_data.StartAddress",
+    "EventData.StartAddress",
+    "StartAddress"
+   ]
+  },
+  {
+   "key": "StartFunction",
+   "from": [
+    "winlog.event_data.StartFunction",
+    "EventData.StartFunction",
+    "StartFunction"
+   ]
+  },
+  {
+   "key": "SubjectUserName",
+   "from": [
+    "winlog.event_data.SubjectUserName",
+    "EventData.SubjectUserName",
+    "SubjectUserName"
+   ]
+  },
+  {
+   "key": "SubjectDomainName",
+   "from": [
+    "winlog.event_data.SubjectDomainName",
+    "EventData.SubjectDomainName",
+    "SubjectDomainName"
+   ]
+  },
+  {
+   "key": "SubjectUserSid",
+   "from": [
+    "winlog.event_data.SubjectUserSid",
+    "EventData.SubjectUserSid",
+    "SubjectUserSid"
+   ]
+  },
+  {
+   "key": "SubjectLogonId",
+   "from": [
+    "winlog.event_data.SubjectLogonId",
+    "EventData.SubjectLogonId",
+    "SubjectLogonId"
+   ]
+  },
+  {
+   "key": "TargetUserName",
+   "from": [
+    "winlog.event_data.TargetUserName",
+    "EventData.TargetUserName",
+    "TargetUserName"
+   ]
+  },
+  {
+   "key": "TargetDomainName",
+   "from": [
+    "winlog.event_data.TargetDomainName",
+    "EventData.TargetDomainName",
+    "TargetDomainName"
+   ]
+  },
+  {
+   "key": "TargetUserSid",
+   "from": [
+    "winlog.event_data.TargetUserSid",
+    "EventData.TargetUserSid",
+    "TargetUserSid"
+   ]
+  },
+  {
+   "key": "TargetLogonId",
+   "from": [
+    "winlog.event_data.TargetLogonId",
+    "EventData.TargetLogonId",
+    "TargetLogonId"
+   ]
+  },
+  {
+   "key": "LogonType",
+   "from": [
+    "winlog.event_data.LogonType",
+    "EventData.LogonType",
+    "LogonType"
+   ],
+   "transform": "integer"
+  },
+  {
+   "key": "LogonProcessName",
+   "from": [
+    "winlog.event_data.LogonProcessName",
+    "EventData.LogonProcessName",
+    "LogonProcessName"
+   ]
+  },
+  {
+   "key": "AuthenticationPackageName",
+   "from": [
+    "winlog.event_data.AuthenticationPackageName",
+    "EventData.AuthenticationPackageName",
+    "AuthenticationPackageName"
+   ]
+  },
+  {
+   "key": "WorkstationName",
+   "from": [
+    "winlog.event_data.WorkstationName",
+    "EventData.WorkstationName",
+    "WorkstationName"
+   ]
+  },
+  {
+   "key": "IpAddress",
+   "from": [
+    "winlog.event_data.IpAddress",
+    "EventData.IpAddress",
+    "IpAddress"
+   ]
+  },
+  {
+   "key": "IpPort",
+   "from": [
+    "winlog.event_data.IpPort",
+    "EventData.IpPort",
+    "IpPort"
+   ],
+   "transform": "integer"
+  },
+  {
+   "key": "NewProcessName",
+   "from": [
+    "winlog.event_data.NewProcessName",
+    "EventData.NewProcessName",
+    "NewProcessName"
+   ]
+  },
+  {
+   "key": "ParentProcessName",
+   "from": [
+    "winlog.event_data.ParentProcessName",
+    "EventData.ParentProcessName",
+    "ParentProcessName"
+   ]
+  },
+  {
+   "key": "ProcessName",
+   "from": [
+    "winlog.event_data.ProcessName",
+    "EventData.ProcessName",
+    "ProcessName"
+   ]
+  },
+  {
+   "key": "ServiceName",
+   "from": [
+    "winlog.event_data.ServiceName",
+    "EventData.ServiceName",
+    "ServiceName"
+   ]
+  },
+  {
+   "key": "ServiceFileName",
+   "from": [
+    "winlog.event_data.ServiceFileName",
+    "EventData.ServiceFileName",
+    "ServiceFileName"
+   ]
+  },
+  {
+   "key": "ObjectName",
+   "from": [
+    "winlog.event_data.ObjectName",
+    "EventData.ObjectName",
+    "ObjectName"
+   ]
+  },
+  {
+   "key": "ObjectType",
+   "from": [
+    "winlog.event_data.ObjectType",
+    "EventData.ObjectType",
+    "ObjectType"
+   ]
+  },
+  {
+   "key": "AccessMask",
+   "from": [
+    "winlog.event_data.AccessMask",
+    "EventData.AccessMask",
+    "AccessMask"
+   ]
+  },
+  {
+   "key": "Status",
+   "from": [
+    "winlog.event_data.Status",
+    "EventData.Status",
+    "Status"
+   ]
+  },
+  {
+   "key": "SubStatus",
+   "from": [
+    "winlog.event_data.SubStatus",
+    "EventData.SubStatus",
+    "SubStatus"
+   ]
+  },
+  {
+   "key": "FailureReason",
+   "from": [
+    "winlog.event_data.FailureReason",
+    "EventData.FailureReason",
+    "FailureReason"
+   ]
+  },
+  {
+   "key": "ShareName",
+   "from": [
+    "winlog.event_data.ShareName",
+    "EventData.ShareName",
+    "ShareName"
+   ]
+  },
+  {
+   "key": "TicketEncryptionType",
+   "from": [
+    "winlog.event_data.TicketEncryptionType",
+    "EventData.TicketEncryptionType",
+    "TicketEncryptionType"
+   ]
+  },
+  {
+   "key": "ScriptBlockText",
+   "from": [
+    "winlog.event_data.ScriptBlockText",
+    "EventData.ScriptBlockText",
+    "ScriptBlockText"
+   ]
+  },
+  {
+   "key": "Path",
+   "from": [
+    "winlog.event_data.Path",
+    "EventData.Path",
+    "Path"
+   ]
+  }
+ ],
+ "kind": "windows.event",
+ "event_time": {
+  "field": "@timestamp",
+  "fallback_fields": [
+   "EventTime",
+   "TimeCreated",
+   "System.TimeCreated.SystemTime"
+  ],
+  "formats": [
+   "rfc3339",
+   "iso8601"
+  ]
+ },
+ "entities": [
+  {
+   "type": "host",
+   "field": "Computer"
+  },
+  {
+   "type": "user",
+   "field": "User"
+  },
+  {
+   "type": "user",
+   "field": "TargetUserName"
+  },
+  {
+   "type": "user",
+   "field": "SubjectUserName"
+  },
+  {
+   "type": "process",
+   "field": "Image"
+  },
+  {
+   "type": "process",
+   "field": "NewProcessName"
+  },
+  {
+   "type": "ip",
+   "field": "IpAddress"
+  },
+  {
+   "type": "ip",
+   "field": "SourceIp"
+  },
+  {
+   "type": "destination",
+   "field": "DestinationIp"
+  },
+  {
+   "type": "domain",
+   "field": "QueryName"
+  }
+ ],
+ "rules": [
+  {
+   "when": [
+    {
+     "field": "Channel",
+     "equals": "Microsoft-Windows-Sysmon/Operational"
+    },
+    {
+     "field": "EventID",
+     "one_of": [
+      "1",
+      "5",
+      "7",
+      "8",
+      "10",
+      "25"
+     ]
+    }
+   ],
+   "kind": "endpoint.process"
+  },
+  {
+   "when": [
+    {
+     "field": "Channel",
+     "equals": "Microsoft-Windows-Sysmon/Operational"
+    },
+    {
+     "field": "EventID",
+     "one_of": [
+      "3",
+      "22"
+     ]
+    }
+   ],
+   "kind": "endpoint.network"
+  },
+  {
+   "when": [
+    {
+     "field": "Channel",
+     "equals": "Microsoft-Windows-Sysmon/Operational"
+    },
+    {
+     "field": "EventID",
+     "one_of": [
+      "2",
+      "11",
+      "15",
+      "23",
+      "26",
+      "27",
+      "28",
+      "29"
+     ]
+    }
+   ],
+   "kind": "endpoint.file"
+  },
+  {
+   "when": [
+    {
+     "field": "Channel",
+     "equals": "Microsoft-Windows-Sysmon/Operational"
+    },
+    {
+     "field": "EventID",
+     "one_of": [
+      "12",
+      "13",
+      "14"
+     ]
+    }
+   ],
+   "kind": "endpoint.registry"
+  },
+  {
+   "when": [
+    {
+     "field": "Channel",
+     "equals": "Security"
+    },
+    {
+     "field": "EventID",
+     "one_of": [
+      "4624",
+      "4625",
+      "4634",
+      "4647",
+      "4648",
+      "4672",
+      "4768",
+      "4769",
+      "4771",
+      "4776",
+      "4778",
+      "4779"
+     ]
+    }
+   ],
+   "kind": "auth.logon"
+  },
+  {
+   "when": [
+    {
+     "field": "Channel",
+     "equals": "Security"
+    },
+    {
+     "field": "EventID",
+     "one_of": [
+      "4688",
+      "4689"
+     ]
+    }
+   ],
+   "kind": "endpoint.process"
+  },
+  {
+   "when": [
+    {
+     "field": "Channel",
+     "equals": "Security"
+    },
+    {
+     "field": "EventID",
+     "one_of": [
+      "4656",
+      "4658",
+      "4660",
+      "4663"
+     ]
+    }
+   ],
+   "kind": "endpoint.file"
+  },
+  {
+   "when": [
+    {
+     "field": "Channel",
+     "equals": "Security"
+    },
+    {
+     "field": "EventID",
+     "one_of": [
+      "4657"
+     ]
+    }
+   ],
+   "kind": "endpoint.registry"
+  },
+  {
+   "when": [
+    {
+     "field": "Channel",
+     "equals": "Security"
+    },
+    {
+     "field": "EventID",
+     "one_of": [
+      "5156",
+      "5157",
+      "5158"
+     ]
+    }
+   ],
+   "kind": "endpoint.network"
+  }
+ ],
+ "attributes": {
+  "include": [
+   "EventID",
+   "Channel",
+   "Provider",
+   "Computer",
+   "RecordNumber",
+   "Message",
+   "Image",
+   "CommandLine",
+   "ParentImage",
+   "ParentCommandLine",
+   "ProcessId",
+   "ParentProcessId",
+   "ProcessGuid",
+   "ParentProcessGuid",
+   "User",
+   "IntegrityLevel",
+   "Hashes",
+   "CurrentDirectory",
+   "OriginalFileName",
+   "Company",
+   "Description",
+   "Product",
+   "LogonId",
+   "TargetFilename",
+   "CreationUtcTime",
+   "TargetObject",
+   "Details",
+   "EventType",
+   "DestinationIp",
+   "DestinationPort",
+   "DestinationHostname",
+   "SourceIp",
+   "SourcePort",
+   "SourceHostname",
+   "Protocol",
+   "Initiated",
+   "QueryName",
+   "QueryResults",
+   "QueryStatus",
+   "ImageLoaded",
+   "Signed",
+   "Signature",
+   "SignatureStatus",
+   "SourceImage",
+   "TargetImage",
+   "GrantedAccess",
+   "CallTrace",
+   "PipeName",
+   "StartAddress",
+   "StartFunction",
+   "SubjectUserName",
+   "SubjectDomainName",
+   "SubjectUserSid",
+   "SubjectLogonId",
+   "TargetUserName",
+   "TargetDomainName",
+   "TargetUserSid",
+   "TargetLogonId",
+   "LogonType",
+   "LogonProcessName",
+   "AuthenticationPackageName",
+   "WorkstationName",
+   "IpAddress",
+   "IpPort",
+   "NewProcessName",
+   "ParentProcessName",
+   "ProcessName",
+   "ServiceName",
+   "ServiceFileName",
+   "ObjectName",
+   "ObjectType",
+   "AccessMask",
+   "Status",
+   "SubStatus",
+   "FailureReason",
+   "ShareName",
+   "TicketEncryptionType",
+   "ScriptBlockText",
+   "Path"
+  ]
+ },
+ "identity": {
+  "basis": "auto",
+  "native_id_field": "RecordNumber",
+  "scope": [
+   "Computer",
+   "Channel"
+  ]
+ },
+ "classification": {
+  "default": "confidential"
+ }
+}

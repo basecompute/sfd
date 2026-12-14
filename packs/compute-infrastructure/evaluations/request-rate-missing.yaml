@@ -1,0 +1,12 @@
+fixture: request-rate-missing
+description: Without demand data the monitor still fires for node-3, marked condition unverified rather than suppressed.
+label: anomaly
+expect:
+  findings:
+    - type: compute.inference_throughput_degradation
+      entity: {type: inference_node, id: node-3}
+      severity: medium
+      at: 2026-12-01T05:00:00Z
+      tolerance: 15m
+      title_contains: (condition unverified)
+      delivered_to: [webhook]

@@ -1,0 +1,23 @@
+fixture: suricata-beaconing
+description: The Suricata EVE form of beaconing meets the same expectations as the Zeek form.
+label: anomaly
+expect:
+  findings:
+    - type: security.suspected_beaconing
+      entity: {type: destination, id: 203.0.113.200}
+      severity: medium
+      at: 2026-12-01T04:00:00Z
+      tolerance: 60m
+      delivered_to: [webhook]
+    - type: network.new_destination
+      entity: {type: destination, id: 203.0.113.200}
+      severity: low
+      at: 2026-12-01T04:30:00Z
+      tolerance: 5m
+    - type: security.dynamic_dns_lookup
+      entity: {type: host, id: 10.0.0.12}
+      severity: low
+      at: 2026-12-01T04:29:50Z
+      tolerance: 5m
+  must_not_fire:
+    - {type: security.suspected_data_exfiltration}

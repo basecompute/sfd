@@ -1,0 +1,11 @@
+fixture: suricata-dns-tunnel
+description: The Suricata EVE form of dns-tunnel meets the same expectations as the Zeek form.
+label: anomaly
+expect:
+  findings:
+    - type: security.suspected_dns_tunnelling
+      entity: {type: host, id: 10.0.0.11}
+      severity: medium
+      at: 2026-12-01T05:00:00Z
+      tolerance: 10m
+      delivered_to: [webhook]

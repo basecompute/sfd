@@ -1,0 +1,27 @@
+fixture: benign-rollout-drain
+description: A rolling model update drains node-4's throughput for 14 minutes while demand stays steady. Benign, but the throughput monitor reports it (load held, sustained drop); the rollout itself is recorded deterministically as a model-rollout observation on the node (revision r41 to r42 at 05:00), which the investigation receives as a related observation. Recognising it as benign is left to the investigation.
+label: benign_flagged
+expect:
+  findings:
+    - type: compute.inference_throughput_degradation
+      entity: {type: inference_node, id: node-4}
+      severity: medium
+      at: 2026-12-01T05:00:00Z
+      tolerance: 20m
+investigation:
+  note: "Contract test of the pack's investigator wiring with a scripted model (no real model): the rollout observation is in the triage packet as entity context, the pack-context trigger (`recommend.escalate_when: related_signal_within`) sends the finding to the stronger stage after triage as a host-policy escalation (`pack_context_trigger`), and the stronger stage receives the rollout as a host fact. It does not measure whether a model recognises the rollout as benign."
+  escalation: all_local
+  cases:
+    - finding_type: compute.inference_throughput_degradation
+      entity: {type: inference_node, id: node-4}
+      per_model:
+        small:
+          - {decision: emit_finding, severity_estimate: medium, uncertainty: medium, reason_summary: "Throughput on node-4 fell by half while demand held.", evidence_refs: [e1], finding: {title: Model title, summary: "Throughput on node-4 fell by half while demand held.", facts: [{claim: "Throughput on node-4 fell by half while demand held.", evidence_refs: [e1]}], hypotheses: [{claim: "Node-level degradation on node-4", status: unconfirmed, evidence_refs: [e1]}], recommended_actions: [Review the node's recent changes.]}}
+        stronger:
+          - {decision: emit_finding, severity_estimate: medium, uncertainty: medium, reason_summary: "The drop starts with the recorded model rollout on node-4.", evidence_refs: [e1], finding: {title: Model title, summary: "The drop starts with the recorded model rollout on node-4.", facts: [{claim: "The drop starts with the recorded model rollout on node-4.", evidence_refs: [e1]}], hypotheses: [{claim: "Benign warm-up effect following the model rollout", status: unconfirmed, evidence_refs: [e1]}], recommended_actions: [Confirm throughput recovered after warm-up.]}}
+      expect:
+        analysis_state: complete
+        severity: unchanged
+        model_calls_per_investigation: {small: 1, stronger: 1}
+        escalation: {decision: approved, stage: deep-local, origin: host_policy}
+        hypotheses_contain: [warm-up]

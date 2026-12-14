@@ -1,0 +1,239 @@
+// Superfluid Defence out-of-process detector worker contract, version 1.
+//
+// The host (the SFD daemon) is the gRPC CLIENT; the worker is the SERVER, listening on a Unix
+// domain socket inside a private (0700) directory the host created. The host connects, calls
+// Handshake once per worker process, then Detect once per batch (sequentially, never
+// concurrently), and Health on demand.
+//
+// Versioning: `PROTOCOL_MAJOR` changes only with incompatible changes; a host refuses a worker
+// with a different major. New minor versions only add fields (readers ignore unknown fields).
+// Field numbers are never reused.
+//
+// State model (why the worker holds no durable state): the host commits detector state in the
+// same SQLite transaction as the events and acknowledges the stream only after that commit
+// (commit-before-ack). For a worker detector to keep that guarantee, every Detect is a pure
+// function of (request) -> (response):
+//   * the request carries the complete current state of the key prefixes the detector
+//     declared in its descriptor (`StateNeeds`), in ascending key order;
+//   * the response carries state mutations, which the host validates (declared prefixes only,
+//     sizes, counts) and buffers into the open transaction together with the observations;
+//   * nothing the worker remembers between calls may influence its output. A worker can be
+//     killed and restarted at any moment, and a batch whose transaction did not commit is
+//     redelivered with the state as of the last commit, giving identical results.
+//
+// Time: timestamps are int64 nanoseconds since the Unix epoch (UTC). `clock_now_unix_nanos`
+// is the host's injected clock (virtual in replay); event and gap times are event data. A
+// worker never reads the wall clock for logic.
+//
+// JSON fields (`*_json`) carry free-form values as JSON text. The host sends canonical JSON
+// (sorted keys, integral floats written as integers); a worker should reply in canonical form
+// too (the Python SDK does), but the host re-canonicalises everything it stores.
+
+syntax = "proto3";
+
+package sfd.worker.v1;
+
+service DetectorWorker {
+  // Called once per worker process, before any Detect.
+  rpc Handshake(HandshakeRequest) returns (HandshakeResponse);
+  // One batch of events. Pure: see the state model above.
+  rpc Detect(DetectRequest) returns (DetectResponse);
+  // Liveness. Never touches detector logic.
+  rpc Health(HealthRequest) returns (HealthResponse);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Handshake
+// ---------------------------------------------------------------------------------------------
+
+message HandshakeRequest {
+  uint32 protocol_major = 1;
+  uint32 protocol_minor = 2;
+  // Host software version, for diagnostics.
+  string host_version = 3;
+  // The detector id the deployment bound to this worker command. A worker serving another
+  // detector must refuse (the host refuses too).
+  string expected_detector_id = 4;
+  // Detector configuration from the deployment, canonical JSON (an object, or empty for none).
+  // The host derives the final detector version from it (`<version>+cfg.<hash>`), so a worker
+  // does not need to fold it into its own version.
+  string config_json = 5;
+}
+
+message HandshakeResponse {
+  uint32 protocol_major = 1;
+  uint32 protocol_minor = 2;
+  // The worker package (plugin) id and version, e.g. `sfd-dns-tunnel` / `1.0.0`.
+  string plugin_id = 3;
+  string plugin_version = 4;
+  DetectorDescriptor descriptor = 5;
+  // SDK name and version, e.g. `sfd_worker-python/0.1.0`.
+  string sdk = 6;
+  // Self-reported file descriptors open in the worker beyond 0, 1 and 2 at startup, before the
+  // SDK closed them (diagnostics: shows whether the host leaked descriptors). Untrusted.
+  repeated int32 inherited_fds = 7;
+  // Set when the worker refuses the handshake (wrong detector id, bad config, unsupported
+  // protocol). The host fails start-up with this text.
+  string refusal = 8;
+}
+
+message DetectorDescriptor {
+  // Must equal HandshakeRequest.expected_detector_id. `[a-z0-9_-]{1,64}`.
+  string id = 1;
+  // Implementation version; changes whenever logic or state encoding changes.
+  string version = 2;
+  repeated string required_kinds = 3;
+  repeated string optional_kinds = 4;
+  // Signal types the detector may emit. Drafts with any other signal are rejected.
+  repeated string signals = 5;
+  StateNeeds state = 6;
+  // Whether events are sent with their `payload_json` (default: attributes only).
+  bool needs_payload = 7;
+}
+
+// The state a detector reads and writes. The host sends every key under these prefixes with
+// each Detect request and accepts writes only under them.
+message StateNeeds {
+  // Key prefixes within the detector's private namespace. Empty list: stateless. The empty
+  // string as a prefix means the whole namespace.
+  repeated string prefixes = 1;
+  // Upper bounds the detector promises to stay within; the host uses the lower of these and
+  // its own configured limits. 0 means "use the host's limit".
+  uint32 max_keys = 2;
+  uint64 max_bytes = 3;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Detect
+// ---------------------------------------------------------------------------------------------
+
+enum Timeliness {
+  TIMELINESS_UNSPECIFIED = 0;
+  TIMELINESS_ON_TIME = 1;
+  TIMELINESS_LATE = 2;
+}
+
+message EntityRef {
+  string type = 1;
+  string id = 2;
+}
+
+message PayloadRef {
+  string source = 1;
+  string id = 2;
+}
+
+message Event {
+  string event_id = 1;
+  string source_id = 2;
+  string kind = 3;
+  int64 event_time_unix_nanos = 4;
+  int64 ingest_time_unix_nanos = 5;
+  repeated EntityRef entities = 6;
+  // Canonical JSON object.
+  string attributes_json = 7;
+  // Only when the descriptor set `needs_payload`.
+  optional string payload_json = 8;
+  PayloadRef payload_ref = 9;
+  // `public`, `internal`, `confidential`, `restricted` or `unknown`.
+  string classification = 10;
+  // Set on a correction: the id of the corrected event.
+  optional string corrects = 11;
+  Timeliness timeliness = 12;
+  // The watermark of the event's source applied when it was classified (the source's highest
+  // event time minus its allowed lateness, before this event). Absent for a source's first
+  // event.
+  optional int64 watermark_unix_nanos = 13;
+}
+
+// A period in which a source produced nothing for longer than its idle timeout: missing
+// telemetry, never evidence that nothing happened.
+message DataGap {
+  string source_id = 1;
+  int64 last_ingest_time_unix_nanos = 2;
+  int64 last_event_time_unix_nanos = 3;
+  int64 idle_deadline_unix_nanos = 4;
+  int64 watermark_before_unix_nanos = 5;
+  int64 watermark_after_unix_nanos = 6;
+  // Absent on the record that opens the gap.
+  optional int64 resumed_at_unix_nanos = 7;
+}
+
+message StateEntry {
+  string key = 1;
+  bytes value = 2;
+}
+
+message DetectRequest {
+  string tenant_id = 1;
+  // The injected clock: the only permitted "now". Virtual in replay.
+  int64 clock_now_unix_nanos = 2;
+  // Events of the declared kinds, in processing order.
+  repeated Event events = 3;
+  repeated DataGap gaps = 4;
+  // Every key under the declared prefixes, ascending byte order of the key.
+  repeated StateEntry state = 5;
+  // Diagnostics only (log correlation). Not stable between a live run and a replay: a
+  // detector must not use it.
+  uint64 request_id = 6;
+}
+
+message StateWrite {
+  string key = 1;
+  // The new value. Ignored when `delete` is set.
+  bytes value = 2;
+  bool delete = 3;
+}
+
+message EvidenceDraft {
+  string source_id = 1;
+  optional string event_id = 2;
+  // Both or neither.
+  optional int64 time_range_start_unix_nanos = 3;
+  optional int64 time_range_end_unix_nanos = 4;
+  // The minimal supporting excerpt (JSON).
+  optional string excerpt_json = 5;
+  string classification = 6;
+}
+
+message ObservationDraft {
+  // Half-open event-time window [start, end); start == end denotes an instant.
+  int64 window_start_unix_nanos = 1;
+  int64 window_end_unix_nanos = 2;
+  repeated EntityRef entities = 3;
+  string signal_type = 4;
+  double score = 5;
+  bool score_calibrated = 6;
+  string dedupe_key = 7;
+  optional string expected_value_json = 8;
+  optional string observed_value_json = 9;
+  optional string threshold_json = 10;
+  // `info`..`critical`, or empty for none.
+  string severity = 11;
+  // Highest classification of all contributing data.
+  string classification = 12;
+  repeated EvidenceDraft evidence = 13;
+  // JSON object, or empty for none.
+  string attributes_json = 14;
+}
+
+message DetectResponse {
+  // In the order the detector produced them (deterministic).
+  repeated ObservationDraft drafts = 1;
+  // Applied in order; the net effect is what counts.
+  repeated StateWrite writes = 2;
+  // Optional diagnostic counters (JSON object), shown in health. Not state.
+  string diagnostics_json = 3;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Health
+// ---------------------------------------------------------------------------------------------
+
+message HealthRequest {}
+
+message HealthResponse {
+  bool serving = 1;
+  string detail = 2;
+  uint64 requests_served = 3;
+}

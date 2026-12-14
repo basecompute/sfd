@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "system.gpu sample",
+  "type": "object",
+  "required": ["temperature_c", "memory_used_ratio"],
+  "properties": {
+    "temperature_c": {"type": "number", "minimum": -40, "maximum": 150},
+    "utilization": {"type": "number", "minimum": 0, "maximum": 1},
+    "memory_used_ratio": {"type": "number", "minimum": 0, "maximum": 1},
+    "power_w": {"type": "number", "minimum": 0}
+  },
+  "additionalProperties": false
+}

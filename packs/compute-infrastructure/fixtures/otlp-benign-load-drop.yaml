@@ -1,0 +1,13 @@
+id: otlp-benign-load-drop
+description: "SYNTHETIC. The benign-load-drop scenario as an OpenTelemetry Collector file exporter writes it (inference and GPU gauges after the GPU metrics transform): the same generated data as the benign-load-drop fixture, in OTLP/JSON, mapped by the pack-owned OTLP mapping. Preceded by a normal learning day (2026-11-30): volume-type baselines learn each key's first 24 h without judging it."
+data: synthetic
+generator: {name: sfd-packs-compute-v1, seed: 204, scenario: benign-load-drop}
+format: otlp_json
+tenant: fixture
+inputs:
+  - file: otlp-benign-load-drop.otlp.jsonl
+    source_id: otel-collector
+    otlp_mapping_file: mappings/otel-metrics.otlp.json
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

@@ -1,0 +1,13 @@
+id: unexpected-tool-access
+description: "SYNTHETIC. agent-1 calls shell_exec at 05:10 and 05:11, a tool it never used; the tool arguments are captured and labelled confidential."
+data: synthetic
+generator: {name: sfd-packs-ai-operations-v1, seed: 303, scenario: unexpected-tool-access}
+format: raw
+tenant: fixture
+inputs:
+  - file: unexpected-tool-access.spans.jsonl
+    source_id: otel-genai
+    mapping_file: mappings/otel-genai-spans.yaml
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

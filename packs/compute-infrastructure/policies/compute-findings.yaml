@@ -1,0 +1,39 @@
+pack_id: compute-infrastructure
+rules:
+  - id: host-degradation
+    match:
+      detector_ids: [host-degradation]
+    finding:
+      type: compute.host_degradation
+      title: "Degraded inference node {entity}"
+      summary: "{inputs} independent degradation signals on {entity} within one hour (join confidence {join_confidence})."
+      severity: {fixed: high}
+      confidence: medium
+      recommended_actions:
+        - Drain the node and inspect its accelerators.
+  - id: gpu-thermal
+    match:
+      signal_types: [compute-infrastructure.gpu-thermal]
+    finding:
+      type: compute.gpu_thermal_throttling
+      title: "GPU thermal throttling on {entity}"
+      summary: "{observed} samples at or above 90 C within 10 minutes on {entities}."
+      severity: {from_observation: {default: high}}
+      confidence: medium
+      known_condition: true
+      recommended_actions:
+        - Check cooling and fan status of the node.
+  - id: gpu-memory
+    match:
+      signal_types: [compute-infrastructure.gpu-memory]
+    finding:
+      type: compute.gpu_memory_exhaustion
+      title: "GPU memory exhaustion on {entity}"
+      summary: "{observed} samples at or above 98 % GPU memory within 10 minutes on {entities}."
+      severity: {from_observation: {default: medium}}
+      confidence: medium
+      known_condition: true
+  - id: model-rollout
+    match:
+      signal_types: [compute-infrastructure.model-rollout]
+    record_only: true

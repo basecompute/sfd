@@ -1,0 +1,16 @@
+fixture: suricata-port-scan
+description: Through the Suricata preset the unanswered address scan is the same finding. The refused port scan is not seen as one (see the fixture); its target shows up as a new destination instead.
+label: anomaly
+expect:
+  findings:
+    - type: security.port_scan
+      entity: {type: host, id: 10.0.0.11}
+      severity: high
+      at: 2026-12-01T05:00:00Z
+      tolerance: 10m
+      delivered_to: [webhook]
+    - type: network.new_destination
+      entity: {type: destination, id: 198.51.100.50}
+      severity: low
+      at: 2026-12-01T06:00:00Z
+      tolerance: 5m

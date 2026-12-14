@@ -1,0 +1,49 @@
+id: compute-infrastructure
+version: 0.1.0
+runtime_contract: '1.x'
+description: >-
+  Degraded inference nodes: throughput degradation not explained by demand, GPU thermal
+  throttling and memory exhaustion, and a host degradation correlation across them.
+requires:
+  event_kinds: [inference.throughput, system.gpu]
+optional:
+  event_kinds: [inference.request_rate]
+capabilities:
+  - state.read_write: compute-infrastructure
+  - evidence.query: metrics
+  - evidence.query: sfd
+  - inference: investigator
+  - finding.emit
+components:
+  detectors: [thermal-rules, model-rollout]
+  detector_presets: [request-load-stable]
+  monitors: [inference-throughput-degradation]
+  correlations: [host-degradation]
+  policies: [compute-findings, compute-routing]
+  investigators: [compute-performance-investigation]
+default_investigator: compute-performance-investigation
+entities:
+  - type: inference_node
+    introduced: true
+    description: A node serving model inference.
+  - type: gpu
+    introduced: true
+    description: An accelerator in an inference node.
+relationships:
+  - kind: hosts
+    between: [inference_node, gpu]
+    introduced: true
+resources:
+  max_keys_per_detector: 10000
+display:
+  label: Compute infrastructure
+  summary: Inference throughput, demand and accelerator health per node.
+  entity_types: {inference_node: Inference node, gpu: GPU}
+  filterable_fields: [attributes.model, attributes.unit]
+  summary_metrics:
+    - {id: degraded-nodes, label: Degraded nodes, finding_type: compute.host_degradation}
+    - {id: throughput, label: Throughput degradations, finding_type: compute.inference_throughput_degradation}
+  charts:
+    - {type: time_series, title: Throughput vs baseline, signal: compute-infrastructure.inference-throughput-degradation.trigger, entity_type: inference_node}
+    - {type: time_series, title: Request load stability, signal: compute-infrastructure.inference-throughput-degradation.condition.request-load-stable, entity_type: inference_node}
+    - {type: counter, title: GPU thermal events, signal: compute-infrastructure.gpu-thermal}

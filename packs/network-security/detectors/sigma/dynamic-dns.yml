@@ -1,0 +1,15 @@
+title: DNS query for a dynamic DNS provider
+id: 6b9c2f1e-3d2a-4c55-9a1e-0d5f8f6f1a01
+status: experimental
+description: A host resolves a name under a free dynamic DNS provider, a common C2 rendezvous.
+logsource:
+  product: zeek
+  service: dns
+detection:
+  selection:
+    query|endswith:
+      - .duckdns.org
+      - .no-ip.org
+      - .dynu.net
+  condition: selection
+level: low

@@ -1,0 +1,57 @@
+kind: cel-rules
+id: ids-rules
+version: 1
+description: >-
+  IDS alerts as detections. A high-severity Suricata alert, or a Zeek notice of a chosen
+  type, is a detection per signature (or notice type) and host, at most one observation per
+  hour; every other alert is a corroborating observation that never becomes a finding on
+  its own (ids-corroboration uses it).
+rules:
+  - id: suricata-high-severity-alert
+    version: 1
+    description: A Suricata alert of severity 1 (Suricata's highest) on a host.
+    kinds: [ids.alert]
+    condition: attributes.severity == 1
+    severity: high
+    signal: network-security.ids-alert
+    dedupe_key: "{rule_id}:{attributes.signature_id}:{entity.host}"
+    suppress_for: 1h
+    evidence:
+      entities: [host]
+      fields: [attributes.signature_id, attributes.signature, attributes.category, attributes.severity, attributes.action]
+  - id: suricata-other-alert
+    version: 1
+    description: A Suricata alert of severity 2 or lower; corroboration only.
+    kinds: [ids.alert]
+    condition: attributes.severity >= 2
+    severity: low
+    signal: network-security.ids-alert-corroborating
+    dedupe_key: "{rule_id}:{attributes.signature_id}:{entity.host}"
+    suppress_for: 1h
+    evidence:
+      entities: [host]
+      fields: [attributes.signature_id, attributes.signature, attributes.category, attributes.severity, attributes.action]
+  - id: zeek-notice
+    version: 1
+    description: A Zeek notice of a type that is a detection by itself (password guessing, an Intel framework hit).
+    kinds: [ids.notice]
+    condition: attributes.note in ['SSH::Password_Guessing', 'Intel::Notice']
+    severity: high
+    signal: network-security.ids-alert
+    dedupe_key: "{rule_id}:{attributes.note}:{entity.host}"
+    suppress_for: 1h
+    evidence:
+      entities: [host]
+      fields: [attributes.note, attributes.msg, attributes.sub, attributes.dst, attributes.p]
+  - id: zeek-other-notice
+    version: 1
+    description: Any other Zeek notice (scans, certificate problems, ...); corroboration only.
+    kinds: [ids.notice]
+    condition: "!(attributes.note in ['SSH::Password_Guessing', 'Intel::Notice'])"
+    severity: low
+    signal: network-security.ids-alert-corroborating
+    dedupe_key: "{rule_id}:{attributes.note}:{entity.host}"
+    suppress_for: 1h
+    evidence:
+      entities: [host]
+      fields: [attributes.note, attributes.msg, attributes.sub, attributes.dst, attributes.p]

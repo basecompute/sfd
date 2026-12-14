@@ -1,0 +1,17 @@
+id: benign-data-gap
+description: "SYNTHETIC. Normal metrics with an exporter outage: no samples from any node between 03:00 and 04:30. Preceded by a normal learning day (2026-11-30): volume-type baselines learn each key's first 24 h without judging it."
+data: synthetic
+generator: {name: sfd-packs-compute-v1, seed: 205, scenario: benign-data-gap}
+format: raw
+tenant: fixture
+inputs:
+  - file: benign-data-gap.metrics.jsonl
+    source_id: inference-metrics
+    mapping_file: mappings/inference-metrics.yaml
+    default_classification: internal
+  - file: benign-data-gap.gpu.jsonl
+    source_id: dcgm
+    mapping_file: mappings/gpu-metrics.yaml
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

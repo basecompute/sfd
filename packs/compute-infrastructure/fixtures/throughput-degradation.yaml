@@ -1,0 +1,17 @@
+id: throughput-degradation
+description: "SYNTHETIC. node-2 throughput drops to 55 % of normal 05:00-06:00 while its request rate stays within 3 %. Preceded by a normal learning day (2026-11-30): volume-type baselines learn each key's first 24 h without judging it."
+data: synthetic
+generator: {name: sfd-packs-compute-v1, seed: 201, scenario: throughput-degradation}
+format: raw
+tenant: fixture
+inputs:
+  - file: throughput-degradation.metrics.jsonl
+    source_id: inference-metrics
+    mapping_file: mappings/inference-metrics.yaml
+    default_classification: internal
+  - file: throughput-degradation.gpu.jsonl
+    source_id: dcgm
+    mapping_file: mappings/gpu-metrics.yaml
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

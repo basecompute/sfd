@@ -1,0 +1,8 @@
+id: rb-crash-loop
+title: Service crash loop
+finding_types: [operations.service_crash_loop]
+tags: [availability]
+steps:
+  - Check the last deployment of the service and roll it back if the loop started with it.
+  - Read the last 200 log lines before each restart.
+  - Check memory limits and OOM kills on the node.

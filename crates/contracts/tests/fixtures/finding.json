@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "finding_id": "fnd_001",
+  "revision": 1,
+  "tenant_id": "tenant_a",
+  "pack_id": "network-security",
+  "type": "security.suspected_data_exfiltration",
+  "title": "Unusual outbound data transfer",
+  "summary": "Outbound volume materially exceeds the host's baseline.",
+  "severity": "high",
+  "confidence": {"level": "medium", "calibrated": false},
+  "status": "open",
+  "entities": [{"type": "host", "id": "host_042"}],
+  "first_observed_at": "2026-12-12T06:00:00Z",
+  "last_observed_at": "2026-12-12T06:15:00Z",
+  "facts": [
+    {"claim": "Outbound volume exceeded the configured baseline.", "evidence_refs": ["ev_001"]}
+  ],
+  "hypotheses": [
+    {"claim": "Possible unauthorised data transfer", "status": "unconfirmed", "evidence_refs": ["ev_001"]}
+  ],
+  "recommended_actions": ["Review destination ownership and authorised backup activity."],
+  "evidence_refs": ["ev_001"],
+  "investigation_id": "inv_001",
+  "analysis_state": "pending",
+  "dedupe_key": "network-security:host_042:outbound-volume",
+  "external_refs": [],
+  "created_at": "2026-12-12T06:16:00Z"
+}

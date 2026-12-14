@@ -1,0 +1,7 @@
+- entity_type: host
+  entity_id: backup-01
+  statement: Nightly backup server; sends up to 40 GiB to the offsite store between 01:00 and 03:00 UTC.
+- entity_type: host
+  id_prefix: build-
+  statement: CI runners; they download toolchains from the internet on every build.
+  expires_at: 2027-06-01T00:00:00Z

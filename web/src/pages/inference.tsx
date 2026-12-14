@@ -1,0 +1,761 @@
+import { Link } from '@tanstack/react-router';
+import { useDisplay } from '@/features/packs/display';
+import { DemoInferenceNote } from '@/features/demo';
+import { useQuery } from '@tanstack/react-query';
+import { Cloud, FlaskConical, Pencil, Power, ShieldAlert, ShieldCheck } from 'lucide-react';
+import * as React from 'react';
+import { api, call } from '@/api/client';
+import { inferenceConfig, inferenceEscalationPolicies, inferenceHealth, inferencePolicies, inferenceProviders, inferenceRoles, inferenceUsage } from '@/api/queries';
+import * as S from '@/api/schemas';
+import { costText, usageCost } from '@/features/investigations/cost';
+import { useAccess } from '@/app/auth';
+import { useDocumentTitle } from '@/app/title';
+import { Chart } from '@/components/charts/chart';
+import { DataRegion } from '@/components/data-region';
+import { HealthBadge, Pill } from '@/components/indicators';
+import { PageHeader, Properties, Stat } from '@/components/page';
+import { LongText, SafeText } from '@/components/safe-text';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Label, Select, Textarea } from '@/components/ui/input';
+import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
+import { InferenceChangeDialog, type InferenceSubmit } from '@/features/inference-change';
+import { ProviderTestDialog } from '@/features/provider-test';
+import { estimate, isExternal, TrustZoneBadge } from '@/features/investigations/shared';
+import { humanize, txt } from '@/lib/text';
+import { formatAbsolute, formatClock, TIME_RANGES, timeRangeStart, type TimeRangeValue } from '@/lib/time';
+
+type Obj = Record<string, unknown>;
+const obj = (v: unknown): Obj => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : {});
+const baseRev = (c: S.InferenceConfigState | undefined): number | null => (c && /^\d+$/.test(c.revision) ? Number(c.revision) : null);
+
+export function InferencePage() {
+  useDocumentTitle('Inference');
+  const access = useAccess();
+  const admin = access.can('read_inference_configuration');
+  const operator = admin || access.can('triage_findings');
+  return (
+    <>
+      <PageHeader
+        title="Inference"
+        description="Which models may see which data, where they run, what they cost and whether they are healthy. Costs are estimates for control, not billing."
+      />
+      <div className="space-y-4">
+        {admin ? <Posture /> : null}
+        {admin ? <Providers /> : null}
+        {admin ? <RolesCard /> : null}
+        {admin ? <PoliciesCard /> : null}
+        {operator ? <Usage /> : null}
+        {operator ? <Health /> : null}
+        {!operator ? <p className="text-xs text-fg-muted" data-testid="inference-operator-only">Usage and model health are shown to operators and administrators.</p> : null}
+        {admin ? <ActiveConfig /> : <p className="text-xs text-fg-muted">Providers, roles and policies are not visible to you on this server.</p>}
+      </div>
+    </>
+  );
+}
+
+function Posture() {
+  const providers = useQuery(inferenceProviders());
+  const policies = useQuery(inferencePolicies());
+  const esc = useQuery(inferenceEscalationPolicies());
+  const cfg = useQuery(inferenceConfig());
+  if (!providers.data || !policies.data || !esc.data || !cfg.data) return null;
+  const hosted = providers.data.items.filter((p) => isExternal(p.trust_zone) && p.enabled && !p.revoked);
+  const allowExternal = policies.data.items.filter((p) => p.definition.allow_external === true);
+  const autoHosted = esc.data.items.filter((p) => p.definition.hosted_auto_escalation === true);
+  const local = hosted.length === 0 && allowExternal.length === 0 && autoHosted.length === 0;
+  return (
+    <Alert tone={local ? 'ok' : 'danger'} className={local ? '' : 'border-2'} data-testid="inference-posture">
+      {local ? <ShieldCheck aria-hidden="true" /> : <ShieldAlert aria-hidden="true" />}
+      <div>
+        <p className="font-semibold">{local ? 'Default posture: no external inference.' : 'External inference is possible.'}</p>
+        <p>
+          Network mode <code>{cfg.data.network_mode}</code>. Hosted providers enabled: {hosted.length ? hosted.map((p) => p.id).join(', ') : 'none'}. Policies allowing external inference:{' '}
+          {allowExternal.length ? allowExternal.map((p) => p.id).join(', ') : 'none'}. Automatic hosted escalation: {autoHosted.length ? 'on' : 'off'}.
+        </p>
+      </div>
+    </Alert>
+  );
+}
+
+function Providers() {
+  const canEdit = useAccess().can('administer_inference');
+  const q = useQuery(inferenceProviders());
+  const cfg = useQuery(inferenceConfig());
+  const [toggle, setToggle] = React.useState<S.ProviderView | null>(null);
+  const [testing, setTesting] = React.useState<S.ProviderView | null>(null);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Providers</CardTitle>
+        <span className="text-xs text-fg-muted">Credentials are shown as reference names only</span>
+      </CardHeader>
+      <CardContent>
+        <DataRegion query={q} label="Inference providers">
+          {(d) => (
+            <Table>
+              <caption className="sr-only">Inference providers and their trust zones</caption>
+              <THead>
+                <TR>
+                  <TH>Provider</TH>
+                  <TH>Trust zone</TH>
+                  <TH>State</TH>
+                  <TH>Models and capabilities</TH>
+                  <TH>Health</TH>
+                  <TH>
+                    <span className="sr-only">Actions</span>
+                  </TH>
+                </TR>
+              </THead>
+              <TBody>
+                {d.items.map((p) => (
+                  <TR key={p.id} data-provider={p.id} className={isExternal(p.trust_zone) ? 'bg-danger-bg/40' : undefined}>
+                    <TD>
+                      <span className="font-mono font-medium">{p.id}</span>
+                      <span className="block text-xs text-fg-subtle">
+                        {p.kind} · <SafeText value={hostOf(p.endpoint)} mono max={80} expandable={false} />
+                      </span>
+                      {p.credential_ref ? <span className="block text-xs text-fg-subtle">credential: <code>{p.credential_ref}</code></span> : null}
+                    </TD>
+                    <TD>
+                      <TrustZoneBadge zone={p.trust_zone} />
+                    </TD>
+                    <TD>
+                      <HealthBadge value={p.revoked ? 'failed' : p.enabled ? 'ok' : 'disabled'} label={p.revoked ? 'Revoked' : p.enabled ? 'Enabled' : 'Disabled'} />
+                    </TD>
+                    <TD className="text-xs">
+                      {Object.entries(p.models).map(([m, info]) => {
+                        const caps = obj(obj(info).capabilities);
+                        const list = Array.isArray(caps.capabilities) ? (caps.capabilities as unknown[]).map(String) : [];
+                        return (
+                          <span key={m} className="block">
+                            <code>{m}</code>
+                            {list.length ? `: ${list.join(', ')}` : ''}
+                            {obj(info).unverified ? ' (unverified)' : ''}
+                          </span>
+                        );
+                      })}
+                      {p.egress_denied ? (
+                        <span className="mb-1 block rounded border-2 border-danger-border bg-danger-bg px-2 py-1 font-semibold text-danger-fg" data-testid="provider-egress-denied">
+                          Refused by the egress policy: every call fails closed. <SafeText value={p.egress_denied} max={300} />{' '}
+                          <Link to="/settings/egress">Review the egress allowlist</Link>
+                        </span>
+                      ) : null}
+                      {p.priced_models.length ? <span className="block text-fg-subtle">priced: {p.priced_models.join(', ')}</span> : null}
+                      <span className="block text-fg-subtle" data-testid="provider-idempotency">{idempotencyText(p.idempotency)}</span>
+                      {p.priority_note ? (
+                        <span className="block text-fg-subtle">
+                          Priority: <SafeText value={p.priority_note} max={600} />
+                        </span>
+                      ) : null}
+                    </TD>
+                    <TD className="text-xs">
+                      {p.health.consecutive_failures ? (
+                        <span className="text-danger-fg">
+                          {p.health.consecutive_failures} failure{p.health.consecutive_failures === 1 ? '' : 's'}
+                          {p.health.last_error ? (
+                            <>
+                              : <SafeText value={p.health.last_error} max={200} />
+                            </>
+                          ) : null}
+                        </span>
+                      ) : (
+                        'No recent failures'
+                      )}
+                    </TD>
+                    <TD>
+                      <div className="flex flex-wrap gap-1">
+                        <Button size="sm" variant="outline" onClick={() => setTesting(p)} disabled={!canEdit} aria-label={`Test provider ${p.id}`}>
+                          <FlaskConical aria-hidden="true" /> Test
+                        </Button>
+                        <Button size="sm" variant={p.enabled ? 'outline' : isExternal(p.trust_zone) ? 'destructive' : 'outline'} onClick={() => setToggle(p)} disabled={!cfg.data || !canEdit} aria-label={`${p.enabled ? 'Disable' : 'Enable'} provider ${p.id}`}>
+                          <Power aria-hidden="true" /> {p.enabled ? 'Disable' : 'Enable'}
+                        </Button>
+                      </div>
+                    </TD>
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
+          )}
+        </DataRegion>
+        {testing ? (
+          <ProviderTestDialog
+            provider={testing}
+            savedDefinition={(() => {
+              const d = obj(obj(cfg.data?.document.providers)[testing.id]);
+              return Object.keys(d).length ? d : null;
+            })()}
+            onClose={() => setTesting(null)}
+          />
+        ) : null}
+        {toggle ? (
+          <InferenceChangeDialog
+            open
+            onClose={() => setToggle(null)}
+            title={`${toggle.enabled ? 'Disable' : 'Enable'} provider ${toggle.id}?`}
+            summary={
+              <span className="flex flex-wrap items-center gap-1.5">
+                Trust zone <TrustZoneBadge zone={toggle.trust_zone} />
+              </span>
+            }
+            submit={({ dryRun, confirmEgress, idempotencyKey, comment }) =>
+              call(
+                api.PATCH('/v1/inference/providers/{id}', {
+                  params: { path: { id: toggle.id }, header: { 'Idempotency-Key': idempotencyKey } },
+                  body: { patch: { enabled: !toggle.enabled } as unknown as Record<string, never>, dry_run: dryRun, confirm_egress_widening: confirmEgress, base_revision: baseRev(cfg.data), ...(comment ? { comment } : {}) },
+                }),
+                S.InferenceWriteResult,
+              )
+            }
+          />
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}
+
+function hostOf(endpoint: string): string {
+  try {
+    return new URL(endpoint).host;
+  } catch {
+    return endpoint;
+  }
+}
+
+function route(v: unknown): string {
+  const o = obj(v);
+  return `${txt(o.provider, '?')}/${txt(o.model, '?')}`;
+}
+
+function RolesCard() {
+  const canEdit = useAccess().can('administer_inference');
+  const q = useQuery(inferenceRoles());
+  const cfg = useQuery(inferenceConfig());
+  const [editing, setEditing] = React.useState<S.RoleView | null>(null);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Roles</CardTitle>
+        <span className="text-xs text-fg-muted">Which model serves each role, its fallbacks in order, and which data classes it may carry</span>
+      </CardHeader>
+      <CardContent>
+        <DataRegion query={q} label="Inference roles" hideFreshness>
+          {(d) => (
+            <Table>
+              <caption className="sr-only">Model roles</caption>
+              <THead>
+                <TR>
+                  <TH>Role</TH>
+                  <TH>Primary route</TH>
+                  <TH>Fallbacks (in order)</TH>
+                  <TH>Requires</TH>
+                  <TH>Eligible routes per classification</TH>
+                  <TH>
+                    <span className="sr-only">Actions</span>
+                  </TH>
+                </TR>
+              </THead>
+              <TBody>
+                {d.items.map((r) => {
+                  const eligible = obj(r.coverage.eligible);
+                  return (
+                    <TR key={r.name}>
+                      <TD className="font-mono">{r.name}</TD>
+                      <TD className="font-mono text-xs">{route(r.primary)}</TD>
+                      <TD className="text-xs">{r.fallback.length ? r.fallback.map((f, i) => <span key={i} className="block font-mono">{`${txt(i + 1)}. ${route(f)}`}</span>) : 'None'}</TD>
+                      <TD className="text-xs">{r.requires.join(', ') || '—'}</TD>
+                      <TD className="text-xs">
+                        {Object.keys(eligible).length
+                          ? Object.entries(eligible).map(([c, routes]) => (
+                              <span key={c} className="block">
+                                {humanize(c)}: {Array.isArray(routes) && routes.length ? (routes as unknown[]).map(String).join(', ') : <strong className="text-warn-fg">no eligible route</strong>}
+                              </span>
+                            ))
+                          : '—'}
+                      </TD>
+                      <TD>
+                        <Button size="sm" variant="outline" onClick={() => setEditing(r)} disabled={!cfg.data || !canEdit} aria-label={`Edit role ${r.name}`}>
+                          <Pencil aria-hidden="true" /> Edit
+                        </Button>
+                      </TD>
+                    </TR>
+                  );
+                })}
+              </TBody>
+            </Table>
+          )}
+        </DataRegion>
+        {editing ? (
+          <DefinitionEditor
+            title={`Edit role ${editing.name}`}
+            initial={obj(cfg.data?.document.roles)[editing.name] ?? { primary: editing.primary, fallback: editing.fallback, requires: editing.requires }}
+            onClose={() => setEditing(null)}
+            put={(definition, o) =>
+              call(
+                api.PUT('/v1/inference/roles/{id}', {
+                  params: { path: { id: editing.name }, header: { 'Idempotency-Key': o.idempotencyKey } },
+                  body: { definition: definition as Record<string, never>, dry_run: o.dryRun, confirm_egress_widening: o.confirmEgress, base_revision: baseRev(cfg.data), ...(o.comment ? { comment: o.comment } : {}) },
+                }),
+                S.InferenceWriteResult,
+              )
+            }
+          />
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}
+
+function PoliciesCard() {
+  const canEdit = useAccess().can('administer_inference');
+  const display = useDisplay();
+  const pol = useQuery(inferencePolicies());
+  const esc = useQuery(inferenceEscalationPolicies());
+  const cfg = useQuery(inferenceConfig());
+  const [editing, setEditing] = React.useState<{ kind: 'policy' | 'escalation'; id: string; definition: Obj } | null>(null);
+  const put = (kind: 'policy' | 'escalation', id: string) => (definition: Obj, o: Parameters<InferenceSubmit>[0]) =>
+    kind === 'policy'
+      ? call(
+          api.PUT('/v1/inference/policies/{id}', {
+            params: { path: { id }, header: { 'Idempotency-Key': o.idempotencyKey } },
+            body: { definition: definition as Record<string, never>, dry_run: o.dryRun, confirm_egress_widening: o.confirmEgress, base_revision: baseRev(cfg.data), ...(o.comment ? { comment: o.comment } : {}) },
+          }),
+          S.InferenceWriteResult,
+        )
+      : call(
+          api.PUT('/v1/inference/escalation-policies/{id}', {
+            params: { path: { id }, header: { 'Idempotency-Key': o.idempotencyKey } },
+            body: { definition: definition as Record<string, never>, dry_run: o.dryRun, confirm_egress_widening: o.confirmEgress, base_revision: baseRev(cfg.data), ...(o.comment ? { comment: o.comment } : {}) },
+          }),
+          S.InferenceWriteResult,
+        );
+  return (
+    <div className="grid gap-4 xl:grid-cols-2">
+      <Card>
+        <CardHeader>
+          <CardTitle>Egress policies</CardTitle>
+          <span className="text-xs text-fg-muted">Highest data classification each trust zone may receive</span>
+        </CardHeader>
+        <CardContent>
+          <DataRegion query={pol} label="Egress policies" hideFreshness>
+            {(d) => (
+              <ul className="space-y-3">
+                {d.items.map((p) => {
+                  const def = p.definition;
+                  return (
+                    <li key={p.id} className="rounded-md border border-border p-3" data-policy={p.id}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-mono font-medium">{p.id}</span>
+                        <div className="flex gap-1.5">
+                          <Button size="sm" variant={def.allow_external === true ? 'outline' : 'destructive'} onClick={() => setEditing({ kind: 'policy', id: p.id, definition: { ...def, allow_external: def.allow_external !== true } })} disabled={!cfg.data || !canEdit}>
+                            {def.allow_external === true ? 'Disallow external inference' : 'Allow external inference'}
+                          </Button>
+                          <Button size="sm" variant="outline" onClick={() => setEditing({ kind: 'policy', id: p.id, definition: def })} disabled={!cfg.data || !canEdit} aria-label={`Edit policy ${p.id}`}>
+                            <Pencil aria-hidden="true" /> Edit
+                          </Button>
+                        </div>
+                      </div>
+                      <Properties
+                        className="mt-2"
+                        items={[
+                          ['External inference', def.allow_external === true ? <Pill key="e" tone="danger" icon={Cloud} label="Allowed" /> : <Pill key="e" tone="ok" icon={ShieldCheck} label="Not allowed" />],
+                          ['Allowed providers', Array.isArray(def.allowed_providers) ? (def.allowed_providers as unknown[]).map(String).join(', ') : 'Any eligible'],
+                          ['Unknown classification', def.unknown_classification !== undefined ? txt(def.unknown_classification) : 'Handled as restricted'],
+                          ['Per trust zone', Object.entries(obj(def.max_classification)).map(([z, c]) => `${humanize(z)}: up to ${txt(c)}`).join('; ') || '—'],
+                        ]}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </DataRegion>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Escalation policy</CardTitle>
+          <span className="text-xs text-fg-muted">Stages, approvals, budgets and automatic hosted escalation</span>
+        </CardHeader>
+        <CardContent>
+          <DataRegion query={esc} label="Escalation policy" hideFreshness>
+            {(d) => (
+              <ul className="space-y-3">
+                {d.items.map((p) => {
+                  const def = p.definition;
+                  return (
+                    <li key={p.id} className="rounded-md border border-border p-3" data-escalation-policy={p.id}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-mono font-medium">{p.id}</span>
+                        <div className="flex gap-1.5">
+                          <Button size="sm" variant={def.hosted_auto_escalation === true ? 'outline' : 'destructive'} onClick={() => setEditing({ kind: 'escalation', id: p.id, definition: { ...def, hosted_auto_escalation: def.hosted_auto_escalation !== true } })} disabled={!cfg.data || !canEdit}>
+                            {def.hosted_auto_escalation === true ? 'Turn off automatic hosted escalation' : 'Turn on automatic hosted escalation'}
+                          </Button>
+                          <Button size="sm" variant="outline" onClick={() => setEditing({ kind: 'escalation', id: p.id, definition: def })} disabled={!cfg.data || !canEdit} aria-label={`Edit escalation policy ${p.id}`}>
+                            <Pencil aria-hidden="true" /> Edit
+                          </Button>
+                        </div>
+                      </div>
+                      <Properties
+                        className="mt-2"
+                        items={[
+                          ['Escalation', def.enabled === false ? 'Off' : 'On'],
+                          ['Automatic hosted escalation', def.hosted_auto_escalation === true ? <Pill key="h" tone="danger" icon={Cloud} label="On" /> : <Pill key="h" tone="ok" icon={ShieldCheck} label="Off" />],
+                          ['Approval', <span key="a" data-testid="approval-rules">{approvalText(def.approval, display.packLabel)}</span>],
+                          ['Hosted budget per tenant-day', typeof def.max_hosted_cost_usd_per_tenant_day === 'number' ? `$${def.max_hosted_cost_usd_per_tenant_day.toFixed(2)} (estimate basis)` : '—'],
+                          ['Stages', Array.isArray(def.stages) ? `${txt(def.stages.length)} defined` : 'Default'],
+                        ]}
+                      />
+                      <details className="mt-2">
+                        <summary className="cursor-pointer text-xs">Full definition</summary>
+                        <LongText value={def} mono max={8000} />
+                      </details>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </DataRegion>
+        </CardContent>
+      </Card>
+      {editing ? (
+        <DefinitionEditor
+          title={editing.kind === 'policy' ? `Change egress policy ${editing.id}` : `Change escalation policy ${editing.id}`}
+          initial={editing.definition}
+          onClose={() => setEditing(null)}
+          put={put(editing.kind, editing.id)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function DefinitionEditor({
+  title,
+  initial,
+  onClose,
+  put,
+}: {
+  title: string;
+  initial: unknown;
+  onClose: () => void;
+  put: (definition: Obj, o: Parameters<InferenceSubmit>[0]) => Promise<S.InferenceWriteResult>;
+}) {
+  const [text, setText] = React.useState(() => JSON.stringify(initial, null, 2));
+  const [parseError, setParseError] = React.useState<string | null>(null);
+  return (
+    <InferenceChangeDialog
+      open
+      onClose={onClose}
+      title={title}
+      summary="Edit the definition, validate it (dry run), then apply."
+      editToken={text}
+      submit={async (o) => {
+        let def: unknown;
+        try {
+          def = JSON.parse(text);
+        } catch (e) {
+          setParseError((e as Error).message);
+          throw new Error(`Not valid JSON: ${(e as Error).message}`);
+        }
+        setParseError(null);
+        return put(obj(def), o);
+      }}
+    >
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="inf-def">Definition (JSON; credentials as secret:// references only)</Label>
+        <Textarea id="inf-def" value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} className="min-h-48 font-mono text-xs" aria-invalid={parseError ? true : undefined} />
+      </div>
+    </InferenceChangeDialog>
+  );
+}
+
+function Usage() {
+  const [groupBy, setGroupBy] = React.useState<'provider' | 'role' | 'model'>('provider');
+  const [range, setRange] = React.useState<TimeRangeValue>('24h');
+  const from = React.useMemo(() => {
+    const t = new Date(timeRangeStart(range));
+    t.setSeconds(0, 0);
+    return t.toISOString();
+  }, [range]);
+  const q = useQuery(inferenceUsage({ group_by: groupBy, from }));
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Usage</CardTitle>
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="flex items-center gap-1.5">
+            <Label htmlFor="u-group">Group by</Label>
+            <Select id="u-group" value={groupBy} onChange={(e) => setGroupBy(e.target.value as typeof groupBy)}>
+              <option value="provider">Provider</option>
+              <option value="role">Role</option>
+              <option value="model">Model</option>
+            </Select>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Label htmlFor="u-range">Range</Label>
+            <Select id="u-range" value={range} onChange={(e) => setRange(e.target.value as TimeRangeValue)}>
+              {TIME_RANGES.map((r) => (
+                <option key={r.value} value={r.value}>
+                  {r.label}
+                </option>
+              ))}
+            </Select>
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <DataRegion query={q} label="Inference usage">
+          {(d) => <UsageBody d={d} />}
+        </DataRegion>
+      </CardContent>
+    </Card>
+  );
+}
+
+function UsageBody({ d }: { d: S.InferenceUsage }) {
+  const buckets = d.usage.buckets;
+  const starts = React.useMemo(() => Array.from(new Set(buckets.map((b) => b.bucket_start))).sort(), [buckets]);
+  const keys = React.useMemo(() => Array.from(new Set(buckets.map((b) => b.key))).sort(), [buckets]);
+  const series = React.useMemo(() => keys.map((k) => ({ name: k, values: starts.map((s) => buckets.filter((b) => b.key === k && b.bucket_start === s).reduce((n, b) => n + b.attempts, 0)) })), [keys, starts, buckets]);
+  const totals = keys.map((k) => {
+    const bs = buckets.filter((b) => b.key === k);
+    const outcomes: Record<string, number> = {};
+    for (const b of bs) for (const [o, n] of Object.entries(b.outcomes)) outcomes[o] = (outcomes[o] ?? 0) + n;
+    const p95 = Math.max(0, ...bs.map((b) => b.latency?.p95_ms ?? 0));
+    return { key: k, attempts: bs.reduce((n, b) => n + b.attempts, 0), outcomes, input: bs.reduce((n, b) => n + b.input_tokens, 0), output: bs.reduce((n, b) => n + b.output_tokens, 0), ...usageCost(bs), p95 };
+  });
+  const total = totals.reduce((n, t) => n + t.attempts, 0);
+  return (
+    <div className="space-y-3">
+      {d.budget ? (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+          <Stat label="Hosted spend today" value={estimate(d.budget.spent_today)} hint="Committed plus held; an estimate for control, not billing" tone={d.budget.utilisation >= 1 ? 'danger' : d.budget.utilisation >= 0.8 ? 'warn' : undefined} />
+          {d.budget.limit_today === 0 ? (
+            <Stat label="Daily hosted limit" value="No hosted spending allowed" hint="The limit is zero: hosted models cannot be used today" />
+          ) : (
+            <>
+              <Stat label="Daily hosted limit" value={estimate(d.budget.limit_today)} />
+              <Stat label="Of the limit used" value={`${(d.budget.utilisation * 100).toFixed(1)} %`}>
+                <meter className="mt-1 w-full" min={0} max={1} low={0.8} high={0.95} optimum={0} value={Math.min(1, d.budget.utilisation)} aria-label="Hosted spend against the daily limit" />
+              </Stat>
+            </>
+          )}
+        </div>
+      ) : null}
+      {d.usage.truncated ? <p className="text-xs text-warn-fg">Too many groups: only the largest are shown.</p> : null}
+      {buckets.length === 0 ? (
+        <p className="text-sm text-fg-muted">No model calls in this range.</p>
+      ) : (
+        <Chart
+          kind="stacked-bar"
+          title={`Model call attempts by ${d.group_by}`}
+          summary={`${txt(total)} attempts in the range across ${txt(keys.length)} ${d.group_by}s.`}
+          categories={starts}
+          categoryLabels={starts.map((s) => formatAbsolute(s))}
+          formatCategory={(c) => formatClock(c).slice(0, 5)}
+          series={series}
+          categoryHeader="Period start"
+          height={180}
+        />
+      )}
+      {totals.length ? (
+        <Table>
+          <caption className="sr-only">Usage totals by {d.group_by}</caption>
+          <THead>
+            <TR>
+              <TH>{humanize(d.group_by)}</TH>
+              <TH className="text-right">Attempts</TH>
+              <TH>Outcomes</TH>
+              <TH className="text-right">Tokens in / out</TH>
+              <TH className="text-right">Estimated cost</TH>
+              <TH className="text-right">Worst p95 latency</TH>
+            </TR>
+          </THead>
+          <TBody>
+            {totals.map((t) => (
+              <TR key={t.key}>
+                <TD className="font-mono">{t.key}</TD>
+                <TD className="text-right tabular-nums">{t.attempts}</TD>
+                <TD className="text-xs">
+                  {Object.entries(t.outcomes)
+                    .map(([o, n]) => `${humanize(o).toLowerCase()} ${txt(n)}`)
+                    .join(', ')}
+                </TD>
+                <TD className="text-right text-xs tabular-nums">
+                  {t.input} / {t.output}
+                </TD>
+                <TD className="text-right text-xs" data-cost={t.cost === null ? 'not-priced' : t.unpriced > 0 || t.unpricedUnknown ? 'mixed' : 'priced'}>
+                  {costText(t)}
+                </TD>
+                <TD className="text-right tabular-nums">{t.p95} ms</TD>
+              </TR>
+            ))}
+          </TBody>
+        </Table>
+      ) : null}
+    </div>
+  );
+}
+
+function Health() {
+  const q = useQuery(inferenceHealth());
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Health</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        <DemoInferenceNote />
+        <DataRegion query={q} label="Inference health">
+          {(d) => {
+            const sched = d.runtime.scheduler;
+            const queued = Array.isArray(sched.queued) ? (sched.queued as unknown[]).map(Number) : [];
+            return (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                  <Stat label="In flight" value={`${txt(sched.in_flight, '0')} / ${txt(sched.max_in_flight, '?')}`} />
+                  <Stat label="Queued urgent" value={queued[0] ?? 0} />
+                  <Stat label="Queued normal" value={queued[1] ?? 0} />
+                  <Stat label="Queued background" value={queued[2] ?? 0} />
+                </div>
+                <Table>
+                  <caption className="sr-only">Provider health</caption>
+                  <THead>
+                    <TR>
+                      <TH>Provider</TH>
+                      <TH>Trust zone</TH>
+                      <TH>State</TH>
+                      <TH>Recent failures</TH>
+                    </TR>
+                  </THead>
+                  <TBody>
+                    {Object.entries(d.providers).map(([id, info]) => {
+                      const p = obj(info);
+                      const h = obj(d.runtime.providers[id]);
+                      const failures = Number(h.consecutive_failures ?? 0);
+                      return (
+                        <TR key={id}>
+                          <TD className="font-mono">{id}</TD>
+                          <TD>
+                            <TrustZoneBadge zone={txt(p.trust_zone, 'unknown')} />
+                          </TD>
+                          <TD>
+                            {typeof p.egress_denied === 'string' || typeof h.egress_denied === 'string' ? (
+                              <span className="font-semibold text-danger-fg" data-testid="health-egress-denied">
+                                Refused by the egress policy: every call fails closed
+                              </span>
+                            ) : (
+                              <HealthBadge value={p.revoked === true ? 'failed' : p.enabled === true ? (failures ? 'degraded' : 'ok') : 'disabled'} label={p.revoked === true ? 'Revoked' : p.enabled === true ? (failures ? 'Degraded' : 'Enabled') : 'Disabled'} />
+                            )}
+                          </TD>
+                          <TD className="text-xs">
+                            {failures ? (
+                              <>
+                                {failures}
+                                {h.last_error ? (
+                                  <>
+                                    : <SafeText value={h.last_error} max={200} />
+                                  </>
+                                ) : null}
+                              </>
+                            ) : (
+                              'None'
+                            )}
+                          </TD>
+                        </TR>
+                      );
+                    })}
+                  </TBody>
+                </Table>
+              </div>
+            );
+          }}
+        </DataRegion>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ActiveConfig() {
+  const q = useQuery(inferenceConfig());
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Active configuration</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <DataRegion query={q} label="Active inference configuration" hideFreshness>
+          {(d) => (
+            <div className="space-y-2">
+              <Properties
+                items={[
+                  ['Revision', d.revision],
+                  ['Network mode', d.network_mode],
+                  ...Object.entries(d.limits).map(([k, v]) => [LIMIT_LABELS[k] ?? humanize(k), limitText(v)] as [string, string]),
+                ]}
+              />
+              {'hosted_per_tenant_day' in d.limits ? (
+                <p className="text-xs text-fg-muted">
+                  The hosted spending limit in force is the lower of the one set in the configuration and the one set externally (an operator override); costs are
+                  estimates for control, not billing.
+                </p>
+              ) : null}
+              <details>
+                <summary className="cursor-pointer text-sm">Configuration document (credentials as references)</summary>
+                <LongText value={d.document} mono max={20000} />
+              </details>
+            </div>
+          )}
+        </DataRegion>
+      </CardContent>
+    </Card>
+  );
+}
+
+const LIMIT_LABELS: Record<string, string> = {
+  max_request: 'Largest single request',
+  hosted_per_tenant_day: 'Hosted spending per day (in force)',
+  hosted_per_tenant_day_from_config: 'Hosted spending per day, set in the configuration',
+  hosted_per_tenant_day_external: 'Hosted spending per day, set externally',
+};
+
+function limitText(v: unknown): string {
+  if (v === null || v === undefined) return 'Not set';
+  if (typeof v === 'number') return v === 0 ? 'None allowed ($0)' : estimate(v);
+  return txt(v);
+}
+
+/** Approval rules in words (from the escalation policy's `approval` block). */
+export function approvalText(raw: unknown, packLabel: (id: string) => string = (x) => x): string {
+  if (raw === null || raw === undefined) return 'Default rules';
+  if (typeof raw !== 'object' || Array.isArray(raw)) return txt(raw);
+  const a = raw as Record<string, unknown>;
+  const list = (v: unknown) => (Array.isArray(v) ? v.map((x) => txt(x as string)).filter(Boolean) : []);
+  const parts: string[] = [];
+  if (a.hosted === true || a.required_for_hosted === true) parts.push('hosted routes');
+  const packs = list(a.packs);
+  if (packs.length) parts.push(`${packs.map(packLabel).join(', ')} pack${packs.length === 1 ? '' : 's'}`);
+  const classes = list(a.data_classes);
+  if (classes.length) parts.push(`data classified ${classes.join(', ')}`);
+  const dests = list(a.destinations);
+  if (dests.length) parts.push(`destinations ${dests.join(', ')}`);
+  if (typeof a.cost_above_usd === 'number') parts.push(`an estimated cost above $${a.cost_above_usd.toFixed(2)}`);
+  const known = new Set(['hosted', 'required_for_hosted', 'packs', 'data_classes', 'destinations', 'cost_above_usd', 'max_wait']);
+  const other = Object.keys(a).filter((k) => !known.has(k));
+  const head = parts.length ? `Approval required for: ${parts.join('; ')}.` : 'No approval rules: escalations are decided by policy alone.';
+  const wait = a.max_wait !== undefined && a.max_wait !== null ? ` A request waits up to ${typeof a.max_wait === 'number' ? `${String(a.max_wait)} s` : txt(a.max_wait)} for a decision.` : '';
+  const rest = other.length ? ` Other rules: ${other.map(humanize).join(', ')}.` : '';
+  return head + wait + rest;
+}
+
+/** What a provider's idempotency behaviour means for retries and cancellation. */
+export function idempotencyText(v: string): string {
+  if (v === 'honoured')
+    return 'Idempotency keys honoured: a retried call is not run twice. A cancelled call keeps running on the model server until it reaches its output cap (its result is discarded).';
+  if (v === 'correlation-only')
+    return 'Idempotency keys for correlation only: the provider has not been seen deduplicating, so a retry may run the call again (and be charged again); cancelling stops waiting but cannot be relied on to stop the call.';
+  return `Idempotency: ${humanize(v)}.`;
+}

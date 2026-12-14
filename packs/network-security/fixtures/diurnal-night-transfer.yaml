@@ -1,0 +1,17 @@
+id: diurnal-night-transfer
+description: "SYNTHETIC. Four days; 10.0.0.13 sends twenty times more by day (08:00-20:00) than at night. On the fourth night, 02:00-02:30, it sends about ten times its night level (about half its daytime level) to one of its usual destinations."
+data: synthetic
+generator: {name: sfd-packs-network-v1, seed: 109, scenario: diurnal-night-transfer}
+format: raw
+tenant: fixture
+inputs:
+  - file: diurnal-night-transfer.conn.jsonl
+    source_id: zeek-conn
+    mapping_file: mappings/zeek-conn.yaml
+    default_classification: internal
+  - file: diurnal-night-transfer.dns.jsonl
+    source_id: zeek-dns
+    mapping_file: mappings/zeek-dns.yaml
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

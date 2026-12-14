@@ -1,0 +1,13 @@
+id: zeek-native-exfil-burst
+description: "SYNTHETIC. The exfil-burst scenario as Zeek JSON streaming logs (conn and dns records tagged with _path in one file) through the shipped zeek ingest preset instead of the pack's own mappings: the same generated records as the exfil-burst fixture."
+data: synthetic
+generator: {name: sfd-packs-network-v1, seed: 101, scenario: exfil-burst}
+format: raw
+tenant: fixture
+inputs:
+  - file: zeek-native-exfil-burst.zeek.jsonl
+    source_id: zeek
+    mapping: {preset: zeek}
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

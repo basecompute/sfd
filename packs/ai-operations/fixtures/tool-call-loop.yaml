@@ -1,0 +1,13 @@
+id: tool-call-loop
+description: "SYNTHETIC. agent-2 calls search_kb every 6 s from 05:00 to 05:30, 60 % of calls timing out."
+data: synthetic
+generator: {name: sfd-packs-ai-operations-v1, seed: 301, scenario: tool-call-loop}
+format: raw
+tenant: fixture
+inputs:
+  - file: tool-call-loop.spans.jsonl
+    source_id: otel-genai
+    mapping_file: mappings/otel-genai-spans.yaml
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

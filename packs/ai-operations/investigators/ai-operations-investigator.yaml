@@ -1,0 +1,24 @@
+id: ai-operations-investigator
+version: 1.0.0
+description: Triage of agent behaviour findings (tool use, failures, token consumption, stalls) from span metadata only.
+model_role: investigator
+deep_capability: deep_investigation
+evidence:
+  scopes: [sfd]
+  capabilities: [entity_history, entity_findings, entity_profile, changes_for_entity, knowledge_lookup, technique_lookup, vulnerability_lookup, asset_lookup, similar_cases, runbook_for]
+  max_rows: 100
+instructions:
+  prompt: agent-triage.txt
+  classification: internal
+packet:
+  include_entity_baselines: true
+  include_related_observations: true
+  max_evidence_items: 16
+  max_excerpt_chars: 400
+limits:
+  max_tool_calls: 4
+  max_duration: 10m
+  max_query_lookback: 7d
+recommend:
+  escalate_at_severity: high
+  dismissal_sample_rate: 0.25

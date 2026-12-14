@@ -1,0 +1,41 @@
+{
+  "decode": [{"field": "message", "format": "leef", "into": "leef"}],
+  "derive": [
+    {"key": "src_ip", "from": ["leef.attrs.src", "leef.attrs.srcPreNAT"]},
+    {"key": "dst_ip", "from": ["leef.attrs.dst", "leef.attrs.dstPreNAT"]},
+    {"key": "src_port", "from": ["leef.attrs.srcPort"], "transform": "integer"},
+    {"key": "dst_port", "from": ["leef.attrs.dstPort"], "transform": "integer"},
+    {"key": "src_user", "from": ["leef.attrs.usrName", "leef.attrs.accountName"]},
+    {"key": "src_host", "from": ["leef.attrs.identHostName", "leef.attrs.srcHostName"]},
+    {"key": "dst_host", "from": ["leef.attrs.dstHostName"]},
+    {"key": "action", "from": ["leef.attrs.action"]},
+    {"key": "proto", "from": ["leef.attrs.proto"], "transform": "lowercase"},
+    {"key": "severity", "from": ["leef.attrs.sev"], "transform": "integer"},
+    {"key": "category", "from": ["leef.attrs.cat"]},
+    {"key": "device", "from": ["hostname"]}
+  ],
+  "kind": {"field": "leef.device_kind", "prefix": "leef.", "default": "leef.unknown"},
+  "event_time": {
+    "field": "leef.time",
+    "fallback_fields": ["timestamp"],
+    "formats": ["rfc3339"],
+    "missing": "ingest_time"
+  },
+  "entities": [
+    {"type": "host", "field": "src_ip"},
+    {"type": "host", "field": "src_host"},
+    {"type": "destination", "field": "dst_ip"},
+    {"type": "destination", "field": "dst_host"},
+    {"type": "user", "field": "src_user"},
+    {"type": "device", "field": "device"}
+  ],
+  "attributes": {
+    "include": [
+      "leef.version", "leef.vendor", "leef.product", "leef.product_version", "leef.event_id",
+      "leef.attrs", "src_ip", "dst_ip", "src_port", "dst_port", "src_user", "src_host",
+      "dst_host", "action", "proto", "severity", "category", "device"
+    ]
+  },
+  "identity": {"basis": "content"},
+  "classification": {"default": "internal"}
+}

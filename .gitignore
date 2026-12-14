@@ -1,0 +1,15 @@
+/target
+**/node_modules
+*.db
+*.db-wal
+*.db-shm
+.DS_Store
+.env
+**/.venv
+**/__pycache__
+*.egg-info
+web/dist
+web/test-results
+web/playwright-report
+deploy/secrets
+*.log

@@ -1,0 +1,3 @@
+fixture: benign-data-gap
+description: A 90-minute sensor outage is a data gap; it must not produce findings (in particular no volume drop and no novelty after resumption).
+label: benign

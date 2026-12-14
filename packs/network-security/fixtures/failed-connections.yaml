@@ -1,0 +1,17 @@
+id: failed-connections
+description: "SYNTHETIC. 10.0.0.12 tries 198.51.100.66:443 every 20 s from 03:00 to 08:00 and is never answered; 10.0.0.11 gives up on 198.51.100.67 after a dozen tries at 04:00; everything else is normal."
+data: synthetic
+generator: {name: sfd-packs-network-v1, seed: 112, scenario: failed-connections}
+format: raw
+tenant: fixture
+inputs:
+  - file: failed-connections.conn.jsonl
+    source_id: zeek-conn
+    mapping_file: mappings/zeek-conn.yaml
+    default_classification: internal
+  - file: failed-connections.dns.jsonl
+    source_id: zeek-dns
+    mapping_file: mappings/zeek-dns.yaml
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

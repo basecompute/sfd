@@ -1,0 +1,61 @@
+id: ai-operations
+version: 0.1.0
+runtime_contract: '1.x'
+description: >-
+  Agent and inference operations from OpenTelemetry GenAI span metadata: repeated tool calls,
+  stalled workflows, abnormal token consumption, tool failure bursts, unexpected and privileged
+  tool access, and a runaway-agent correlation. No detector reads prompts or tool payloads.
+requires:
+  event_kinds: [genai.execute_tool, genai.chat]
+optional:
+  event_kinds: [genai.invoke_agent]
+capabilities:
+  - state.read_write: ai-operations
+  - evidence.query: sfd
+  - inference: investigator
+  - finding.emit
+components:
+  detectors: [repeated-tool-calls, new-tool-use, stalled-workflow, agent-rules]
+  detector_presets: [chat-volume-stable]
+  monitors: [token-consumption-anomaly]
+  correlations: [runaway-agent]
+  policies: [ai-findings, ai-routing]
+  investigators: [ai-operations-investigator]
+default_investigator: ai-operations-investigator
+entities:
+  - type: agent
+    introduced: true
+    description: An AI agent, identified by gen_ai.agent.id.
+  - type: tool
+    introduced: true
+    description: A tool an agent calls, identified by gen_ai.tool.name.
+  - type: model
+    description: The model a chat request names (gen_ai.request.model).
+relationships:
+  - kind: calls
+    between: [agent, tool]
+    introduced: true
+  - kind: uses_model
+    between: [agent, model]
+    introduced: true
+attack:
+  - technique: T1059
+    name: Command and Scripting Interpreter
+    components: [agent-rules, new-tool-use]
+  - technique: T1499
+    name: Endpoint Denial of Service
+    components: [repeated-tool-calls, token-consumption-anomaly]
+resources:
+  max_keys_per_detector: 20000
+display:
+  label: AI operations
+  summary: Agent tool use, token consumption and workflow health from GenAI span metadata.
+  entity_types: {agent: Agent, tool: Tool, model: Model}
+  filterable_fields: ['attributes["gen_ai.tool.name"]', 'attributes["gen_ai.request.model"]', attributes.status.code]
+  summary_metrics:
+    - {id: runaway, label: Runaway agents, finding_type: ai.runaway_agent}
+    - {id: privileged, label: Privileged tool calls, finding_type: ai.privileged_tool_call}
+  charts:
+    - {type: time_series, title: Output tokens per agent, signal: ai-operations.token-consumption-anomaly.trigger, entity_type: agent}
+    - {type: entity_graph, title: Agents and the tools they call, entity_type: agent}
+    - {type: counter, title: Tool failures, signal: ai-operations.tool-failures}

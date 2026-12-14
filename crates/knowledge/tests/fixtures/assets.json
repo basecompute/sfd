@@ -1,0 +1,4 @@
+[
+  {"asset": {"type": "service", "name": "billing-api"}, "team": "payments", "function": "billing API", "tier": "critical", "env": "production", "labels": ["pci", "internet-facing"]},
+  {"asset": {"type": "host", "name": "backup-01"}, "team": "infra", "function": "backup server", "tier": "high", "env": "production", "labels": ["backup"]}
+]

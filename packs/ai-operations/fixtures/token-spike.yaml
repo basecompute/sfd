@@ -1,0 +1,13 @@
+id: token-spike
+description: "SYNTHETIC. agent-3 output tokens per chat rise 6x from 05:00 to 06:00 at an unchanged request volume. Preceded by a normal learning day (2026-11-30): volume-type baselines learn each key's first 24 h without judging it."
+data: synthetic
+generator: {name: sfd-packs-ai-operations-v1, seed: 302, scenario: token-spike}
+format: raw
+tenant: fixture
+inputs:
+  - file: token-spike.spans.jsonl
+    source_id: otel-genai
+    mapping_file: mappings/otel-genai-spans.yaml
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

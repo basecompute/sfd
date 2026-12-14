@@ -1,0 +1,41 @@
+id: compute-performance-investigation
+version: 1.0.0
+description: Triage of throughput degradation, accelerator health and host degradation on inference nodes.
+model_role: investigator
+deep_capability: deep_investigation
+evidence:
+  scopes: [sfd, metrics]
+  capabilities: [entity_history, entity_findings, entity_profile, metric_range, metric_latest, changes_for_entity, knowledge_lookup, technique_lookup, vulnerability_lookup, asset_lookup, similar_cases, runbook_for]
+  params:
+    metric_range:
+      metric: inference_throughput
+      entity_type: "{entity_type}"
+      entity_id: "{entity_id}"
+      function: avg_over_time
+      window: 5m
+    metric_latest:
+      metric: gpu_temperature_celsius
+      entity_type: "{entity_type}"
+      entity_id: "{entity_id}"
+  max_rows: 50
+instructions:
+  prompt: compute-triage.txt
+  classification: internal
+packet:
+  include_entity_baselines: true
+  include_related_observations: true
+  max_evidence_items: 16
+  include_entity_observations:
+    signals: [compute-infrastructure.model-rollout]
+    within: 30m
+limits:
+  max_tool_calls: 6
+  max_duration: 10m
+  max_query_lookback: 24h
+recommend:
+  escalate_at_severity: high
+  dismissal_sample_rate: 0.1
+  escalate_when:
+    - related_signal_within:
+        signals: [compute-infrastructure.model-rollout]
+        within: 30m

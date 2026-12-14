@@ -1,0 +1,73 @@
+fixture: exfil-burst
+description: The burst becomes one volume finding, one new-destination finding and one corroborated exfiltration finding, all on 10.0.0.13 and delivered to the webhook.
+label: anomaly
+expect:
+  findings:
+    - type: security.suspected_data_exfiltration
+      entity: {type: host, id: 10.0.0.13}
+      severity: high
+      at: 2026-12-01T05:30:00Z
+      tolerance: 15m
+      delivered_to: [webhook]
+    - type: security.unusual_outbound_volume
+      entity: {type: host, id: 10.0.0.13}
+      severity: medium
+      at: 2026-12-01T05:30:00Z
+      tolerance: 15m
+      delivered_to: [webhook]
+    - type: network.new_destination
+      entity: {type: destination, id: 198.51.100.77}
+      severity: low
+      at: 2026-12-01T05:30:00Z
+      tolerance: 5m
+      delivered_to: [webhook]
+investigation:
+  note: "Contract test of the pack's investigator wiring with a scripted model (no real model): it checks what the orchestrator does with this pack's findings, grants and investigator for these decisions; it does not measure model quality."
+  escalation: all_local
+  cases:
+    - finding_type: security.unusual_outbound_volume
+      script:
+        - {decision: dismiss, uncertainty: low, reason_summary: "The host's history shows similar volume during scheduled backups."}
+      expect:
+        analysis_state: complete
+        severity: unchanged
+        model_calls: {small: 1, stronger: 0}
+        escalation: none
+        assessments: [dismissal]
+        hypotheses_contain: [dismissal]
+    - finding_type: security.unusual_outbound_volume
+      script:
+        - {decision: request_escalation, reason_codes: [cross_source_complexity], severity_estimate: high, uncertainty: high, reason_summary: "Several signals may be related.", evidence_refs: [e1], requested_capability: deep_investigation, missing_evidence: [change calendar]}
+        - {decision: emit_finding, severity_estimate: high, uncertainty: low, reason_summary: "Outbound bytes far exceed the host's baseline.", evidence_refs: [e1], finding: {title: Model title, summary: "Outbound bytes far exceed the host's baseline.", facts: [{claim: "Outbound bytes far exceed the host's baseline.", evidence_refs: [e1]}], hypotheses: [{claim: "Possible data staging for exfiltration", status: unconfirmed, evidence_refs: [e1]}], recommended_actions: [Review the entity history.]}}
+      expect:
+        analysis_state: complete
+        severity: high
+        model_calls: {small: 1, stronger: 1}
+        escalation: {decision: approved, stage: deep-local, origin: model}
+    - finding_type: security.unusual_outbound_volume
+      script:
+        - {invalid: "This looks fine to me, no need to look further."}
+        - {invalid: "This looks fine to me, no need to look further."}
+        - {invalid: "This looks fine to me, no need to look further."}
+        - {invalid: "This looks fine to me, no need to look further."}
+        - {invalid: "This looks fine to me, no need to look further."}
+        - {invalid: "This looks fine to me, no need to look further."}
+      expect:
+        analysis_state: incomplete
+        severity: unchanged
+        model_calls: {small: 2, stronger: 2}
+        escalation: {decision: approved, stage: deep-local, origin: host_policy}
+cascade:
+  note: "Same scripted answers in every configuration (keyed by finding type and model), same telemetry and evidence access: compares the escalation plumbing only, not model quality."
+  scripts:
+    - finding_type: security.unusual_outbound_volume
+      model: small
+      steps:
+        - {decision: request_escalation, reason_codes: [cross_source_complexity], severity_estimate: high, uncertainty: high, reason_summary: "Several signals may be related.", evidence_refs: [e1], requested_capability: deep_investigation, missing_evidence: [change calendar]}
+    - finding_type: security.unusual_outbound_volume
+      model: reasoning
+      steps:
+        - {decision: emit_finding, severity_estimate: high, uncertainty: low, reason_summary: "Outbound bytes far exceed the host's baseline.", evidence_refs: [e1], finding: {title: Model title, summary: "Outbound bytes far exceed the host's baseline.", facts: [{claim: "Outbound bytes far exceed the host's baseline.", evidence_refs: [e1]}], hypotheses: [{claim: "Possible data staging for exfiltration", status: unconfirmed, evidence_refs: [e1]}], recommended_actions: [Review the entity history.]}}
+    - finding_type: network.new_destination
+      steps:
+        - {decision: dismiss, uncertainty: low, reason_summary: "The destination is a known software update mirror."}

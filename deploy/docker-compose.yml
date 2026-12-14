@@ -1,0 +1,120 @@
+# Superfluid Defence, single node.
+#     docker compose -f deploy/docker-compose.yml build
+#     docker compose -f deploy/docker-compose.yml up -d
+#     deploy/etc/sfd.yaml            from config/sfd.production.example.yaml
+#     deploy/etc/tls/cert.pem        the dashboard/API certificate
+#     deploy/etc/tls/key.pem         its key
+#     deploy/etc/secrets/            empty directory: the mount point of the secrets below
+#     deploy/secrets/<name>          one file per secret:// reference (e.g. audit-key)
+# Override the locations with SFD_CONFIG_DIR / SFD_SECRETS_DIR, the image with SFD_IMAGE.
+
+name: sfd
+
+services:
+  sfd:
+    image: ${SFD_IMAGE:-sfd:local}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    # ENTRYPOINT is `sfd`; this is the image's default command, written out.
+    command: ["run", "--config", "/etc/sfd/sfd.yaml", "--log-format", "json"]
+    user: "10001:10001"
+    init: true
+    restart: unless-stopped
+    stop_signal: SIGTERM
+    stop_grace_period: 45s
+    ports:
+      # Loopback only by default.
+      - "127.0.0.1:8443:8443"
+    volumes:
+      - sfd-data:/var/lib/sfd                 # state.db, JetStream store, setup-token, sfd.lock
+      - sfd-backups:/var/lib/sfd-backups      # state.backup.directory (outside the data dir)
+      - sfd-anchors:/var/lib/sfd-anchors      # state.audit.anchors.path
+      - ${SFD_CONFIG_DIR:-./etc}:/etc/sfd:ro
+      - ${SFD_SECRETS_DIR:-./secrets}:/etc/sfd/secrets:ro
+    environment:
+      # Log filter (SFD_LOG, else RUST_LOG; default info,async_nats=warn).
+      SFD_LOG: ${SFD_LOG:-info,async_nats=warn}
+    read_only: true
+    tmpfs:
+      # Worker-detector socket directories (std temp dir) and SQLite temporary files.
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # Placeholders, NOT a measured sizing (see deploy/README.md, "Sizing").
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2g
+          pids: 512
+        reservations:
+          memory: 512m
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    healthcheck:
+      # GET /v1/health is unauthenticated and returns {"live":true,...}.
+      test: ["CMD", "curl", "-fsSk", "--max-time", "4", "-o", "/dev/null", "https://127.0.0.1:8443/v1/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    depends_on:
+      nats:
+        condition: service_started
+        required: false               # only present with the external-nats profile
+
+  # Optional: an external NATS JetStream server instead of the managed one.
+  #     docker compose -f deploy/docker-compose.yml --profile external-nats up -d
+  # The daemon supports this (stream.managed: false).
+  #     deploy/nats/tls/cert.pem, key.pem   server certificate for the name "nats"
+  #     deploy/secrets/stream-token         the token, read by sfd
+  #     deploy/nats/auth.conf               the same token for nats-server (see
+  #                                         nats/nats-server.conf); mode 0600, never commit
+  nats:
+    profiles: ["external-nats"]
+    image: ${NATS_IMAGE:-nats:2.15.3-alpine}
+    command: ["--config", "/etc/nats/nats-server.conf"]
+    restart: unless-stopped
+    stop_grace_period: 30s
+    # No published port: reachable only by the sfd service on the compose network.
+    expose:
+      - "4222"
+    volumes:
+      - nats-data:/data
+      - ./nats/nats-server.conf:/etc/nats/nats-server.conf:ro
+      - ./nats/auth.conf:/etc/nats/auth.conf:ro
+      - ./nats/tls:/etc/nats/tls:ro
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1g
+          pids: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  sfd-data:
+  sfd-backups:
+  sfd-anchors:
+  nats-data:

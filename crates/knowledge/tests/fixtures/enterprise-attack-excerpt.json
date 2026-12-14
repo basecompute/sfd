@@ -1,0 +1,119 @@
+{
+  "type": "bundle",
+  "id": "bundle--0cde353c-ea5b-4668-9f68-971946609282",
+  "spec_version": "2.1",
+  "objects": [
+    {
+      "type": "x-mitre-tactic",
+      "id": "x-mitre-tactic--9a4e74ab-5008-408c-84bf-a10dfbc53462",
+      "created": "2018-10-17T00:14:20.652Z",
+      "modified": "2019-07-19T17:45:12.806Z",
+      "name": "Exfiltration",
+      "description": "The adversary is trying to steal data.\n\nExfiltration consists of techniques that adversaries may use to steal data from your network.",
+      "x_mitre_shortname": "exfiltration",
+      "external_references": [
+        {"source_name": "mitre-attack", "external_id": "TA0010", "url": "https://attack.mitre.org/tactics/TA0010"}
+      ]
+    },
+    {
+      "type": "attack-pattern",
+      "id": "attack-pattern--a19e86f8-1c0a-4fea-8407-23b73d615776",
+      "created": "2017-05-31T21:30:44.720Z",
+      "modified": "2023-04-12T23:39:25.476Z",
+      "name": "Exfiltration Over Alternative Protocol",
+      "description": "Adversaries may steal data by exfiltrating it over a different protocol than that of the existing command and control channel. The data may also be sent to an alternate network location from the main command and control server.",
+      "kill_chain_phases": [{"kill_chain_name": "mitre-attack", "phase_name": "exfiltration"}],
+      "x_mitre_platforms": ["Linux", "macOS", "Windows", "Network"],
+      "x_mitre_is_subtechnique": false,
+      "external_references": [
+        {"source_name": "mitre-attack", "external_id": "T1048", "url": "https://attack.mitre.org/techniques/T1048"},
+        {"source_name": "Palo Alto OilRig Oct 2016", "description": "Grunzweig, J. and Falcone, R. (2016, October 4)."}
+      ]
+    },
+    {
+      "type": "attack-pattern",
+      "id": "attack-pattern--fb8d023d-45be-47e9-bc51-f56bcae6435b",
+      "created": "2020-03-15T15:37:47.583Z",
+      "modified": "2023-04-12T23:39:25.476Z",
+      "name": "Exfiltration Over Unencrypted Non-C2 Protocol",
+      "description": "Adversaries may steal data by exfiltrating it over an un-encrypted network protocol other than that of the existing command and control channel.",
+      "kill_chain_phases": [{"kill_chain_name": "mitre-attack", "phase_name": "exfiltration"}],
+      "x_mitre_platforms": ["Linux", "macOS", "Windows", "Network"],
+      "x_mitre_is_subtechnique": true,
+      "external_references": [
+        {"source_name": "mitre-attack", "external_id": "T1048.003", "url": "https://attack.mitre.org/techniques/T1048/003"}
+      ]
+    },
+    {
+      "type": "attack-pattern",
+      "id": "attack-pattern--92d7da27-2d91-488e-a00c-059dc162766d",
+      "created": "2017-05-31T21:30:41.804Z",
+      "modified": "2023-04-07T17:09:14.040Z",
+      "name": "Exfiltration Over C2 Channel",
+      "description": "Adversaries may steal data by exfiltrating it over an existing command and control channel.",
+      "kill_chain_phases": [{"kill_chain_name": "mitre-attack", "phase_name": "exfiltration"}],
+      "x_mitre_platforms": ["Linux", "macOS", "Windows"],
+      "x_mitre_is_subtechnique": false,
+      "external_references": [
+        {"source_name": "mitre-attack", "external_id": "T1041", "url": "https://attack.mitre.org/techniques/T1041"}
+      ]
+    },
+    {
+      "type": "attack-pattern",
+      "id": "attack-pattern--51ea26b1-ff1e-4faa-b1a0-1114cd298c87",
+      "created": "2017-05-31T21:30:25.159Z",
+      "modified": "2020-03-30T13:10:50.563Z",
+      "name": "Exfiltration Over Other Network Medium (old)",
+      "description": "Revoked.",
+      "revoked": true,
+      "kill_chain_phases": [{"kill_chain_name": "mitre-attack", "phase_name": "exfiltration"}],
+      "external_references": [
+        {"source_name": "mitre-attack", "external_id": "T1011", "url": "https://attack.mitre.org/techniques/T1011"}
+      ]
+    },
+    {
+      "type": "course-of-action",
+      "id": "course-of-action--20f6a9df-37c4-4e20-9e47-025983b1b39d",
+      "created": "2019-06-06T16:50:58.767Z",
+      "modified": "2020-06-20T20:46:36.342Z",
+      "name": "Filter Network Traffic",
+      "description": "Use network appliances to filter ingress or egress traffic and perform protocol-based filtering.",
+      "external_references": [
+        {"source_name": "mitre-attack", "external_id": "M1037", "url": "https://attack.mitre.org/mitigations/M1037"}
+      ]
+    },
+    {
+      "type": "course-of-action",
+      "id": "course-of-action--65401701-019d-44ff-b223-08d520bb0e7b",
+      "created": "2019-07-19T14:57:15.656Z",
+      "modified": "2023-10-17T14:51:49.334Z",
+      "name": "Data Loss Prevention",
+      "description": "Use a data loss prevention (DLP) strategy to categorize sensitive data, identify data formats indicative of personal identifiable information (PII), and restrict exfiltration of sensitive data.",
+      "external_references": [
+        {"source_name": "mitre-attack", "external_id": "M1057", "url": "https://attack.mitre.org/mitigations/M1057"}
+      ]
+    },
+    {
+      "type": "relationship",
+      "id": "relationship--1c4f1f44-4a1c-4f8f-8e6a-7b5f1c2a0001",
+      "relationship_type": "mitigates",
+      "source_ref": "course-of-action--20f6a9df-37c4-4e20-9e47-025983b1b39d",
+      "target_ref": "attack-pattern--a19e86f8-1c0a-4fea-8407-23b73d615776"
+    },
+    {
+      "type": "relationship",
+      "id": "relationship--1c4f1f44-4a1c-4f8f-8e6a-7b5f1c2a0002",
+      "relationship_type": "mitigates",
+      "source_ref": "course-of-action--65401701-019d-44ff-b223-08d520bb0e7b",
+      "target_ref": "attack-pattern--a19e86f8-1c0a-4fea-8407-23b73d615776"
+    },
+    {
+      "type": "intrusion-set",
+      "id": "intrusion-set--4ca1929c-7d64-4aab-b849-badbfc0c760d",
+      "name": "OilRig",
+      "external_references": [
+        {"source_name": "mitre-attack", "external_id": "G0049", "url": "https://attack.mitre.org/groups/G0049"}
+      ]
+    }
+  ]
+}

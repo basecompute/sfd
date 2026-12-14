@@ -1,0 +1,17 @@
+id: benign-ntp-dns-client
+description: "SYNTHETIC. 10.0.0.11 asks four public time servers every 64 s (one answer in five is lost), tries a pool address that never answers every half hour, and queries the resolver every 30 s."
+data: synthetic
+generator: {name: sfd-packs-network-v1, seed: 114, scenario: benign-ntp-dns-client}
+format: raw
+tenant: fixture
+inputs:
+  - file: benign-ntp-dns-client.conn.jsonl
+    source_id: zeek-conn
+    mapping_file: mappings/zeek-conn.yaml
+    default_classification: internal
+  - file: benign-ntp-dns-client.dns.jsonl
+    source_id: zeek-dns
+    mapping_file: mappings/zeek-dns.yaml
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

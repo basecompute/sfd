@@ -1,0 +1,12 @@
+# Zeek dns.log, JSON output (LogAscii::use_json=T, epoch timestamps).
+kind: dns.query
+event_time:
+  field: ts
+  formats: [epoch_seconds]
+entities:
+  - {type: host, field: id.orig_h, required: true}
+attributes:
+  include: [proto, query, qtype_name, rcode_name]
+identity:
+  basis: native
+  native_id_field: uid

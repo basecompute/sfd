@@ -1,0 +1,7 @@
+# blocklist: one indicator per line
+198.51.100.23
+198.51.100.24   # second node
+bad-domain.example.net
+d41d8cd98f00b204e9800998ecf8427e
+this-line-is-not-an-indicator
+

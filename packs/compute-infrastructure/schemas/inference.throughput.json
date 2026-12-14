@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "inference.throughput metric sample",
+  "type": "object",
+  "required": [
+    "value"
+  ],
+  "properties": {
+    "value": {
+      "type": "number",
+      "minimum": 0
+    },
+    "unit": {
+      "type": "string",
+      "maxLength": 32
+    },
+    "model": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "model_revision": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "Revision of the model weights being served (changes on a rollout)."
+    }
+  },
+  "additionalProperties": false
+}

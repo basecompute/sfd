@@ -1,0 +1,13 @@
+id: otlp-unexpected-tool-access
+description: "SYNTHETIC. The unexpected-tool-access scenario as an OpenTelemetry Collector file exporter writes it (GenAI spans): the same generated data as the unexpected-tool-access fixture, in OTLP/JSON, mapped by the pack-owned OTLP mapping."
+data: synthetic
+generator: {name: sfd-packs-ai-operations-v1, seed: 303, scenario: unexpected-tool-access}
+format: otlp_json
+tenant: fixture
+inputs:
+  - file: otlp-unexpected-tool-access.otlp.jsonl
+    source_id: otel-collector
+    otlp_mapping_file: mappings/otel-genai.otlp.json
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

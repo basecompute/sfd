@@ -1,0 +1,57 @@
+# Spec 11.2: suspected account compromise. An identity provider reports a login from an
+# unfamiliar device; endpoint telemetry reports an unusual process on the associated
+# workstation; file access logs show abnormal document access; network telemetry shows an
+# unusual outbound transfer. The login names both the account and the workstation, which links
+# them (co-mention); the endpoint and network observations name only the workstation.
+id: account-compromise
+version: "1.0.0"
+description: Unfamiliar-device login followed by workstation activity and outbound transfer.
+output_signal: security.suspected_account_compromise
+subject:
+  entity_type: account
+pattern:
+  type: sequence
+  within: 2h
+  steps:
+    - name: unfamiliar_login
+      signals: [identity.login.unfamiliar_device]
+    - name: unusual_process
+      signals: [endpoint.process.unusual]
+      entity_types: [host]
+      max_gap: 30m
+    - name: document_access
+      signals: [file.access.abnormal_volume]
+      entity_types: [account, host]
+      max_gap: 45m
+      optional: true
+    - name: outbound_transfer
+      signals: [network.outbound.unusual]
+      entity_types: [host]
+      max_gap: 45m
+links:
+  - name: login_workstation
+    kind: relationship
+    between: [account, host]
+    via:
+      type: co_mention
+      signals: [identity.login.unfamiliar_device, identity.session]
+    strength: 0.8
+    valid_for: 8h
+context:
+  rules:
+    - name: maintenance
+      signals: [ops.maintenance_window, ops.deployment]
+      margin: 15m
+      coverage: contains
+  score_factor: 0.25
+  max_severity: info
+confidence:
+  min_join_confidence: 0.5
+  temporal_weight: 0.5
+score:
+  base: 0.7
+  max: 0.9
+severity:
+  base: medium
+  max: high
+  raise_from_inputs: true

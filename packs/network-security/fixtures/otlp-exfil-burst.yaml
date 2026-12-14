@@ -1,0 +1,13 @@
+id: otlp-exfil-burst
+description: "SYNTHETIC. The exfil-burst scenario as an OpenTelemetry Collector file exporter writes it (Zeek conn and dns logs read by the filelog receiver): the same generated data as the exfil-burst fixture, in OTLP/JSON, mapped by the pack-owned OTLP mapping."
+data: synthetic
+generator: {name: sfd-packs-network-v1, seed: 101, scenario: exfil-burst}
+format: otlp_json
+tenant: fixture
+inputs:
+  - file: otlp-exfil-burst.otlp.jsonl
+    source_id: otel-collector
+    otlp_mapping_file: mappings/zeek-filelog.otlp.json
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

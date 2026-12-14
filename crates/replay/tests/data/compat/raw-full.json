@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "label": "full form",
+  "tenant": "tenant_b",
+  "consumer": "detectors",
+  "inputs": [
+    {
+      "mode": "raw_fixture",
+      "source_id": "zeek-office",
+      "fixture": {"path": "fixtures/conn.jsonl", "sha256": "0000000000000000000000000000000000000000000000000000000000000001"},
+      "mapping": {"kind": "network.flow", "event_time": {"field": "ts", "formats": ["epoch_seconds"]}, "payload": "reference"},
+      "default_classification": "confidential",
+      "ingest_delay_ms": 2500,
+      "max_line_bytes": 4096
+    },
+    {
+      "mode": "raw_fixture",
+      "source_id": "auth-gw",
+      "fixture": {"path": "/abs/auth.jsonl", "sha256": "00000000000000000000000000000000000000000000000000000000000000AB"},
+      "mapping": {"kind": {"field": "type", "prefix": "app.", "default": "app.other"}, "event_time": {"field": "time", "missing": "ingest_time"}}
+    }
+  ],
+  "lateness": {
+    "default": {"allowed_lateness_ms": 300000, "idle_timeout_ms": null},
+    "per_source": {"zeek-office": {"allowed_lateness_ms": 1000, "idle_timeout_ms": 60000}}
+  },
+  "clock": {"ingest_delay_ms": 0, "start": "2026-12-01T00:00:00Z", "end": {"kind": "at", "time": "2026-12-02T00:00:00.5Z"}},
+  "pipeline": {"max_batch": 16, "max_deliver": 2, "dedupe_horizon_secs": 1209600, "stream_dedupe_window_secs": 60, "publish_batch": 7},
+  "processors": [{"name": "entity_activity", "version": "core-0.1.0"}, {"name": "sfd.intel", "version": "abc"}],
+  "digest_namespaces": ["sfd.entity_activity/v1", "sfd.watermarks/detectors"]
+}

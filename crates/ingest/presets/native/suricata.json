@@ -1,0 +1,128 @@
+{
+  "kind": {"field": "event_type", "prefix": "suricata.", "normalise": true, "default": "suricata.unknown"},
+  "event_time": {"field": "timestamp", "formats": ["iso8601"]},
+  "derive": [
+    {"key": "sensor", "from": ["host"]},
+    {"key": "proto", "from": ["proto"], "transform": "lowercase"},
+    {"key": "service", "from": ["app_proto"]},
+    {"key": "id.resp_p", "from": ["dest_port"]},
+    {"key": "orig_bytes", "from": ["flow.bytes_toserver"]},
+    {"key": "resp_bytes", "from": ["flow.bytes_toclient"]},
+    {"key": "orig_pkts", "from": ["flow.pkts_toserver"]},
+    {"key": "resp_pkts", "from": ["flow.pkts_toclient"]},
+    {"key": "duration", "from": ["flow.age"]},
+    {"key": "conn_state", "from": ["flow.state"]},
+    {"key": "query", "from": ["dns.rrname", "dns.queries.0.rrname"]},
+    {"key": "qtype_name", "from": ["dns.rrtype", "dns.queries.0.rrtype"]},
+    {"key": "rcode_name", "from": ["dns.rcode"]},
+    {"key": "dns_type", "from": ["dns.type"]},
+    {"key": "signature_id", "from": ["alert.signature_id"]},
+    {"key": "signature", "from": ["alert.signature"]},
+    {"key": "category", "from": ["alert.category"]},
+    {"key": "severity", "from": ["alert.severity"]},
+    {"key": "action", "from": ["alert.action"]},
+    {"key": "method", "from": ["http.http_method"]},
+    {"key": "host", "from": ["http.hostname", "tls.sni"]},
+    {"key": "uri", "from": ["http.url"]},
+    {"key": "user_agent", "from": ["http.http_user_agent"]},
+    {"key": "status_code", "from": ["http.status"]},
+    {"key": "server_name", "from": ["tls.sni"]},
+    {"key": "version", "from": ["tls.version"]},
+    {"key": "subject", "from": ["tls.subject"]},
+    {"key": "issuer", "from": ["tls.issuerdn"]},
+    {"key": "ja3", "from": ["tls.ja3.hash"]}
+  ],
+  "rules": [
+    {"when": [{"field": "event_type", "equals": "stats"}], "drop": true},
+    {
+      "when": [{"field": "event_type", "equals": "flow"}],
+      "kind": "network.flow",
+      "entities": [
+        {"type": "host", "field": "src_ip", "required": true},
+        {"type": "destination", "field": "dest_ip", "required": true}
+      ],
+      "attributes": {"include": ["proto", "service", "duration", "orig_bytes", "resp_bytes", "conn_state", "id.resp_p"]},
+      "identity": {"basis": "native", "native_id_field": "flow_id", "scope": ["event_type"]}
+    },
+    {
+      "when": [{"field": "event_type", "equals": "dns"}, {"field": "dns_type", "one_of": ["query", "request"]}],
+      "kind": "dns.query",
+      "entities": [{"type": "host", "field": "src_ip", "required": true}],
+      "attributes": {"include": ["proto", "query", "qtype_name", "rcode_name"]},
+      "identity": {"basis": "content"}
+    },
+    {
+      "when": [{"field": "event_type", "equals": "dns"}],
+      "kind": "dns.answer",
+      "entities": [{"type": "host", "field": "dest_ip", "required": true}],
+      "attributes": {"include": ["proto", "query", "qtype_name", "rcode_name", "dns.answers", "dns.grouped"]},
+      "identity": {"basis": "content"}
+    },
+    {
+      "when": [{"field": "event_type", "equals": "alert"}],
+      "kind": "ids.alert",
+      "entities": [
+        {"type": "host", "field": "src_ip"},
+        {"type": "destination", "field": "dest_ip"}
+      ],
+      "attributes": {"include": ["signature_id", "signature", "category", "severity", "action", "proto", "service", "src_port", "id.resp_p", "alert.gid", "alert.rev", "alert.metadata"]},
+      "identity": {"basis": "content"}
+    },
+    {
+      "when": [{"field": "event_type", "equals": "http"}],
+      "kind": "http.request",
+      "entities": [
+        {"type": "host", "field": "src_ip"},
+        {"type": "destination", "field": "dest_ip"},
+        {"type": "domain", "field": "host"}
+      ],
+      "attributes": {"include": ["method", "host", "uri", "user_agent", "status_code", "http.length", "http.http_refer", "id.resp_p"]},
+      "identity": {"basis": "content"}
+    },
+    {
+      "when": [{"field": "event_type", "equals": "tls"}],
+      "kind": "tls.handshake",
+      "entities": [
+        {"type": "host", "field": "src_ip"},
+        {"type": "destination", "field": "dest_ip"},
+        {"type": "domain", "field": "server_name"}
+      ],
+      "attributes": {"include": ["version", "server_name", "subject", "issuer", "ja3", "tls.fingerprint", "tls.notbefore", "tls.notafter", "id.resp_p"]},
+      "identity": {"basis": "content"}
+    },
+    {
+      "when": [{"field": "event_type", "equals": "fileinfo"}],
+      "kind": "file.transfer",
+      "entities": [
+        {"type": "host", "field": "src_ip"},
+        {"type": "destination", "field": "dest_ip"}
+      ],
+      "attributes": {"include": ["fileinfo.filename", "fileinfo.magic", "fileinfo.size", "fileinfo.md5", "fileinfo.sha1", "fileinfo.sha256", "fileinfo.stored", "fileinfo.state", "service"]},
+      "identity": {"basis": "content"}
+    },
+    {
+      "when": [{"field": "event_type", "equals": "anomaly"}],
+      "kind": "network.anomaly",
+      "attributes": {"include": ["anomaly.type", "anomaly.event", "anomaly.layer", "anomaly.code", "proto", "service"]},
+      "identity": {"basis": "content"}
+    },
+    {
+      "when": [{"field": "event_type", "equals": "ssh"}],
+      "kind": "ssh.session",
+      "attributes": {"include": ["ssh.client.proto_version", "ssh.client.software_version", "ssh.server.proto_version", "ssh.server.software_version", "id.resp_p"]},
+      "identity": {"basis": "content"}
+    },
+    {
+      "when": [{"field": "event_type", "equals": "smtp"}],
+      "kind": "email.smtp",
+      "attributes": {"include": ["smtp.helo", "smtp.mail_from", "smtp.rcpt_to", "email.from", "email.to", "email.subject", "id.resp_p"]},
+      "identity": {"basis": "content"}
+    }
+  ],
+  "entities": [
+    {"type": "host", "field": "src_ip"},
+    {"type": "destination", "field": "dest_ip"}
+  ],
+  "identity": {"basis": "content"},
+  "classification": {"default": "internal"}
+}

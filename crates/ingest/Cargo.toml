@@ -1,0 +1,65 @@
+[package]
+name = "sfd-ingest"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+test-support = ["krafka/test-broker", "dep:rcgen", "dep:tempfile"]
+
+[dependencies]
+# Error paths inside a buffered mapping value (already in the workspace; MIT OR Apache-2.0).
+serde_path_to_error = "0.1.20"
+async-nats.workspace = true
+async-trait.workspace = true
+axum = "0.8.9"
+# Capture files (bytes as standard base64); same version and features as sfd-connectors.
+base64 = { version = "0.23.1", default-features = false, features = ["std"] }
+chrono.workspace = true
+flate2 = "1.1.11"
+# Push listeners with connection, header and stream limits (src/push_server.rs).
+http-body-util = "0.1.5"
+hyper = { version = "1.13.1", features = ["server", "http1", "http2"] }
+hyper-util = { version = "0.1.22", features = ["server-auto", "server-graceful", "service", "tokio"] }
+futures.workspace = true
+ipnet = { version = "2.12.3", features = ["serde"] }
+# Kafka client: pure Rust (no librdkafka, no C or CMake build), MIT OR Apache-2.0.
+krafka = "0.33.1"
+opentelemetry-proto = { version = "0.33.1", default-features = false, features = ["gen-tonic", "trace", "logs", "metrics", "with-serde"] }
+prost = "0.14.6"
+schemars.workspace = true
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+serde.workspace = true
+serde_json.workspace = true
+sfd-connectors.workspace = true
+sfd-contracts.workspace = true
+sfd-core.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["tls12"] }
+tokio-util.workspace = true
+tonic = { version = "0.14.10", features = ["gzip"] }
+tracing.workspace = true
+# Only with the `test-support` feature.
+rcgen = { version = "0.14.12", default-features = false, features = ["crypto", "pem", "ring"], optional = true }
+tempfile = { workspace = true, optional = true }
+
+[dev-dependencies]
+# A raw HTTP/2 client for the push-authentication tests (headers without a body).
+hyper = { version = "1.13.1", features = ["client", "http2"] }
+bytes = "1"
+# This crate's own tests use the test harnesses exactly as a dependant does.
+sfd-ingest = { path = ".", features = ["test-support"] }
+jsonschema = { version = "0.65.0", default-features = false }
+# Same version as the daemon and packs (already in Cargo.lock): reads the pack fixture mappings.
+yaml_serde = "0.10.7"
+# A Kafka wire-protocol fake broker (pure Rust, in-process, TCP on 127.0.0.1:0).
+krafka = { version = "0.33.1", features = ["test-broker"] }
+rcgen = { version = "0.14.12", default-features = false, features = ["crypto", "pem", "ring"] }
+reqwest = { version = "0.13.5", default-features = false }
+tempfile.workspace = true

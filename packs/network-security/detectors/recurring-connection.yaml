@@ -1,0 +1,15 @@
+kind: detector
+id: recurring-connection
+description: Regular, beacon-like answered connections from a host to one external destination.
+type: periodicity
+config:
+  signal: network.flow
+  key: {entity: host, dimension: {entity: destination}}
+  where:
+    - {field: resp_bytes, gt: 0}
+    - {field: '["id.resp_p"]', in: [123], not: true}
+    - {entity: destination, in_cidr: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, 127.0.0.0/8, 0.0.0.0/8, 224.0.0.0/4, 255.255.255.255, "fc00::/7", "fe80::/10", "ff00::/8", "::1"], not: true}
+  window: 1h
+  min_occurrences: 6
+  max_cv: 0.15
+  sustained_windows: 2

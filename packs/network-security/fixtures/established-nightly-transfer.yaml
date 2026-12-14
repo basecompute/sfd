@@ -1,0 +1,17 @@
+id: established-nightly-transfer
+description: "SYNTHETIC. Seven days; 10.0.0.13 has two quiet nights of history, then copies about 4 GB to a never-seen destination (198.51.100.88) from 02:00 to 02:30 on nights 3 to 7."
+data: synthetic
+generator: {name: sfd-packs-network-v1, seed: 107, scenario: established-nightly-transfer}
+format: raw
+tenant: fixture
+inputs:
+  - file: established-nightly-transfer.conn.jsonl
+    source_id: zeek-conn
+    mapping_file: mappings/zeek-conn.yaml
+    default_classification: internal
+  - file: established-nightly-transfer.dns.jsonl
+    source_id: zeek-dns
+    mapping_file: mappings/zeek-dns.yaml
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

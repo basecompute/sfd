@@ -1,0 +1,20 @@
+kind: detector
+id: outbound-volume
+description: Bytes sent per host per 15 minutes rise far above the host's own baseline.
+type: baseline-deviation
+config:
+  signal: network.flow
+  key: {entity: host}
+  field: orig_bytes
+  aggregate: sum
+  window: 15m
+  direction: rise
+  z_threshold: 6
+  relative_rise: 2.0
+  min_value: 1048576
+  combine: all
+  sustained_windows: 1
+  baseline:
+    # Hour-of-day buckets.
+    seasonality: hour_of_day
+    warmup: {min_windows: 12}

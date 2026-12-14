@@ -1,0 +1,26 @@
+# Two independent symptoms of a runaway agent within an hour.
+id: runaway-agent
+version: "1"
+description: Repeated tool calls, failures, abnormal tokens or stalled workflows together on one agent.
+output_signal: ai-operations.runaway-agent
+subject:
+  entity_type: agent
+pattern:
+  type: co_occurrence
+  within: 1h
+  min_matches: 2
+  distinct_by: detector
+  slots:
+    - name: repeated_calls
+      signals: [ai-operations.repeated-tool-calls]
+    - name: tool_failures
+      signals: [ai-operations.tool-failures]
+    - name: tokens
+      signals: [ai-operations.token-consumption-anomaly]
+      min_score: 0.5
+    - name: stalled
+      signals: [ai-operations.stalled-workflow]
+score:
+  base: 0.8
+severity:
+  base: high

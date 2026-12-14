@@ -1,0 +1,21 @@
+kind: cel-rules
+id: dns-rules
+version: 1
+description: Deterministic DNS rules.
+rules:
+  - id: dns-long-query-burst
+    version: 1
+    description: Many very long query names from one host (data encoded in DNS labels).
+    kinds: [dns.query]
+    condition: size(attributes.query) > 60
+    severity: medium
+    mandatory: true
+    signal: network-security.dns-tunnelling
+    evidence:
+      entities: [host]
+      fields: [attributes.query]
+    attack: [T1071.004, T1048]
+    threshold:
+      count: 20
+      window: 10m
+      group_by: [entity.host]

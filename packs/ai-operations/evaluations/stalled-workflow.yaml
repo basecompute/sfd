@@ -1,0 +1,11 @@
+fixture: stalled-workflow
+description: The 30-minute invocation becomes one stalled-workflow finding for agent-4.
+label: anomaly
+expect:
+  findings:
+    - type: ai.stalled_workflow
+      entity: {type: agent, id: agent-4}
+      severity: medium
+      at: 2026-12-01T05:00:00Z
+      tolerance: 15m
+      delivered_to: [webhook]

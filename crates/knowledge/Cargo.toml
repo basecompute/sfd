@@ -1,0 +1,35 @@
+[package]
+name = "sfd-knowledge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sfd-contracts.workspace = true
+sfd-state.workspace = true
+sfd-connectors.workspace = true
+chrono.workspace = true
+hex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+hmac = "0.13.0"
+http = "1.6.0"
+url = "2.5.9"
+percent-encoding = "2.3.2"
+ipnet = "2.12.3"
+yaml_serde = "0.10.7"
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+# Loopback test servers (same version as crates/connectors' tests).
+axum = "0.8.9"

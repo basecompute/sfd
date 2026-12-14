@@ -1,0 +1,17 @@
+id: new-host-daytime-transfer
+description: "SYNTHETIC. One day; 10.0.0.13's first activity in the 06:00 hour, after the 3-hour warm-up, is about 4 GB to a never-seen destination (198.51.100.89), 06:00-06:30."
+data: synthetic
+generator: {name: sfd-packs-network-v1, seed: 108, scenario: new-host-daytime-transfer}
+format: raw
+tenant: fixture
+inputs:
+  - file: new-host-daytime-transfer.conn.jsonl
+    source_id: zeek-conn
+    mapping_file: mappings/zeek-conn.yaml
+    default_classification: internal
+  - file: new-host-daytime-transfer.dns.jsonl
+    source_id: zeek-dns
+    mapping_file: mappings/zeek-dns.yaml
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

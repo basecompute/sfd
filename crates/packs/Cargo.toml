@@ -1,0 +1,46 @@
+[package]
+name = "sfd-packs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sfd-contracts.workspace = true
+sfd-plugins.workspace = true
+sfd-detection.workspace = true
+sfd-rules.workspace = true
+sfd-correlation.workspace = true
+sfd-findings.workspace = true
+sfd-intel.workspace = true
+sfd-core.workspace = true
+sfd-state.workspace = true
+sfd-ingest.workspace = true
+sfd-replay.workspace = true
+sfd-investigation.workspace = true
+sfd-inference.workspace = true
+sfd-connectors.workspace = true
+async-trait.workspace = true
+tokio-util.workspace = true
+chrono.workspace = true
+hex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+# Not in the workspace table.
+yaml_serde = "0.10.7"
+serde_path_to_error = "0.1.20"
+# Pack versions and runtime-contract requirements (Cargo's semver flavour).
+semver = { version = "1.0.28", features = ["serde"] }
+
+[dev-dependencies]
+tokio.workspace = true
+tempfile.workspace = true

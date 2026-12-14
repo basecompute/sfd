@@ -1,0 +1,3 @@
+fixture: benign-ntp-dns-client
+description: Regular time and DNS traffic, lost answers and unreachable pool servers included; no finding of any kind.
+label: benign

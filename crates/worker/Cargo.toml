@@ -1,0 +1,38 @@
+[package]
+name = "sfd-worker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Out-of-process detector workers: the versioned gRPC contract, the host-side Detector adapter and the worker process supervisor."
+
+[lints]
+workspace = true
+
+[dependencies]
+sfd-contracts.workspace = true
+sfd-core.workspace = true
+sfd-plugins.workspace = true
+async-trait.workspace = true
+bytes.workspace = true
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+prost = "0.14.6"
+tonic = { version = "0.14.10", default-features = false, features = ["channel", "codegen"] }
+tonic-prost = "0.14.10"
+hyper-util = { version = "0.1.22", features = ["tokio"] }
+tower = { version = "0.5.3", features = ["util"] }
+nix = { version = "0.32.0", features = ["signal", "process"] }
+
+[dev-dependencies]
+sfd-detection.workspace = true
+# Peak RSS (getrusage) in the decode-amplification test.
+nix = { version = "0.32.0", features = ["resource"] }
+tokio.workspace = true
+tempfile.workspace = true

@@ -1,0 +1,22 @@
+fixture: established-nightly-transfer
+description: An established host whose 02:00 hour is warm and quiet starts copying ~4 GB to a never-seen destination at 02:00 and repeats it nightly; the first night raises the volume, new-destination and corroborated exfiltration findings, and the volume finding keeps recurring every night (the baseline quarantines the repeats instead of absorbing them).
+label: anomaly
+expect:
+  findings:
+    - type: security.unusual_outbound_volume
+      entity: {type: host, id: 10.0.0.13}
+      severity: medium
+      at: 2026-12-03T02:00:00Z
+      tolerance: 15m
+      delivered_to: [webhook]
+    - type: network.new_destination
+      entity: {type: destination, id: 198.51.100.88}
+      severity: low
+      at: 2026-12-03T02:00:00Z
+      tolerance: 5m
+    - type: security.suspected_data_exfiltration
+      entity: {type: host, id: 10.0.0.13}
+      severity: high
+      at: 2026-12-03T02:00:00Z
+      tolerance: 15m
+      delivered_to: [webhook]

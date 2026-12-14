@@ -1,0 +1,3 @@
+fixture: benign-high-variance
+description: A backup server's large but usual swings in volume are not anomalies; no finding of any kind.
+label: benign

@@ -1,0 +1,11 @@
+kind: detector
+id: stalled-workflow
+description: An agent invocation runs far longer than any workflow should.
+type: threshold
+config:
+  signal: genai.invoke_agent
+  key: {entity: agent}
+  field: duration_ms
+  aggregate: max
+  above: 600000
+  window: 15m

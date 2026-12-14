@@ -1,0 +1,10 @@
+kind: detector
+id: new-tool-use
+description: An agent calls a tool it did not use during its learning period.
+type: novelty
+config:
+  signal: genai.execute_tool
+  key: {entity: agent}
+  value: {entity: tool}
+  window: 1m
+  learning_period: 4h

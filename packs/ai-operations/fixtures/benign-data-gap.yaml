@@ -1,0 +1,13 @@
+id: benign-data-gap
+description: "SYNTHETIC. Normal agents with a collector outage: no spans between 03:00 and 04:30."
+data: synthetic
+generator: {name: sfd-packs-ai-operations-v1, seed: 306, scenario: benign-data-gap}
+format: raw
+tenant: fixture
+inputs:
+  - file: benign-data-gap.spans.jsonl
+    source_id: otel-genai
+    mapping_file: mappings/otel-genai-spans.yaml
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

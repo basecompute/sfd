@@ -1,0 +1,24 @@
+# Two independent degradation signals on one node within an hour.
+id: host-degradation
+version: "1"
+description: Unexplained throughput degradation and accelerator trouble on the same node.
+output_signal: compute-infrastructure.host-degradation
+subject:
+  entity_type: inference_node
+pattern:
+  type: co_occurrence
+  within: 1h
+  min_matches: 2
+  distinct_by: detector
+  slots:
+    - name: throughput
+      signals: [compute-infrastructure.inference-throughput-degradation]
+      min_score: 0.5
+    - name: thermal
+      signals: [compute-infrastructure.gpu-thermal]
+    - name: memory
+      signals: [compute-infrastructure.gpu-memory]
+score:
+  base: 0.8
+severity:
+  base: high

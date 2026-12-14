@@ -1,0 +1,17 @@
+id: benign-monitoring-server
+description: "SYNTHETIC. 10.0.0.14 polls 200 internal hosts on tcp/9100 every 5 minutes (six are down); 10.0.0.13 syncs 3,000 small objects to a usual destination in five minutes at 05:30, every connection answered."
+data: synthetic
+generator: {name: sfd-packs-network-v1, seed: 113, scenario: benign-monitoring-server}
+format: raw
+tenant: fixture
+inputs:
+  - file: benign-monitoring-server.conn.jsonl
+    source_id: zeek-conn
+    mapping_file: mappings/zeek-conn.yaml
+    default_classification: internal
+  - file: benign-monitoring-server.dns.jsonl
+    source_id: zeek-dns
+    mapping_file: mappings/zeek-dns.yaml
+    default_classification: internal
+lateness:
+  default: {allowed_lateness_ms: 60000, idle_timeout_ms: 900000}

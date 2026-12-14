@@ -1,0 +1,27 @@
+[project]
+name = "sfd-worker"
+version = "0.1.0"
+description = "Superfluid Defence out-of-process detector worker SDK (gRPC over a Unix socket), with a reference DNS-tunnelling detector."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+# Exact pins; hashes are in uv.lock and requirements.lock.
+dependencies = [
+    "grpcio==1.86.0",
+    "protobuf==7.37.0",
+]
+
+[dependency-groups]
+dev = [
+    "grpcio-tools==1.86.0",
+    "pytest==9.2.0",
+]
+
+[tool.uv]
+# Not built or installed: run with PYTHONPATH=<this directory>/src (the host's worker config
+# sets it explicitly; see README). This keeps the lock free of a build backend.
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

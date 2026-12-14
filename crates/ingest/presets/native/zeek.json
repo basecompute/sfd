@@ -1,0 +1,101 @@
+{
+  "unwrap": {"key_into": "_path"},
+  "kind": {"field": "_path", "prefix": "zeek.", "normalise": true, "default": "zeek.unknown"},
+  "event_time": {"field": "ts", "formats": ["epoch_seconds", "iso8601"]},
+  "entities": [
+    {"type": "host", "field": "id.orig_h"},
+    {"type": "destination", "field": "id.resp_h"}
+  ],
+  "rules": [
+    {
+      "when": [{"field": "_path", "equals": "conn"}],
+      "kind": "network.flow",
+      "entities": [
+        {"type": "host", "field": "id.orig_h", "required": true},
+        {"type": "destination", "field": "id.resp_h", "required": true}
+      ],
+      "attributes": {"include": ["proto", "service", "duration", "orig_bytes", "resp_bytes", "conn_state", "id.resp_p"]},
+      "identity": {"basis": "native", "native_id_field": "uid", "scope": ["_path"]}
+    },
+    {
+      "when": [{"field": "_path", "equals": "dns"}],
+      "kind": "dns.query",
+      "entities": [{"type": "host", "field": "id.orig_h", "required": true}],
+      "attributes": {"include": ["proto", "query", "qtype_name", "rcode_name"]},
+      "identity": {"basis": "content"}
+    },
+    {
+      "when": [{"field": "_path", "equals": "http"}],
+      "kind": "http.request",
+      "entities": [
+        {"type": "host", "field": "id.orig_h"},
+        {"type": "destination", "field": "id.resp_h"},
+        {"type": "domain", "field": "host"}
+      ],
+      "attributes": {"include": ["method", "host", "uri", "referrer", "user_agent", "status_code", "request_body_len", "response_body_len", "trans_depth", "id.resp_p"]},
+      "identity": {"basis": "content"}
+    },
+    {
+      "when": [{"field": "_path", "equals": "ssl"}],
+      "kind": "tls.handshake",
+      "entities": [
+        {"type": "host", "field": "id.orig_h"},
+        {"type": "destination", "field": "id.resp_h"},
+        {"type": "domain", "field": "server_name"}
+      ],
+      "attributes": {"include": ["version", "cipher", "server_name", "established", "resumed", "ja3", "ja3s", "subject", "issuer", "validation_status", "id.resp_p"]},
+      "identity": {"basis": "native", "native_id_field": "uid", "scope": ["_path"]}
+    },
+    {
+      "when": [{"field": "_path", "equals": "x509"}],
+      "kind": "tls.certificate",
+      "entities": [{"type": "domain", "field": "san.dns"}],
+      "attributes": {"include": ["fingerprint", "id", "certificate.version", "certificate.serial", "certificate.subject", "certificate.issuer", "certificate.not_valid_before", "certificate.not_valid_after", "certificate.key_alg", "certificate.key_length", "san.dns", "basic_constraints.ca"]},
+      "identity": {"basis": "content"}
+    },
+    {
+      "when": [{"field": "_path", "equals": "files"}],
+      "kind": "file.transfer",
+      "entities": [
+        {"type": "host", "field": "id.orig_h"},
+        {"type": "destination", "field": "id.resp_h"},
+        {"type": "host", "field": "tx_hosts"},
+        {"type": "destination", "field": "rx_hosts"}
+      ],
+      "attributes": {"include": ["fuid", "source", "analyzers", "mime_type", "filename", "is_orig", "seen_bytes", "total_bytes", "missing_bytes", "md5", "sha1", "sha256"]},
+      "identity": {"basis": "native", "native_id_field": "fuid", "scope": ["_path"]}
+    },
+    {
+      "when": [{"field": "_path", "equals": "notice"}],
+      "kind": "ids.notice",
+      "entities": [
+        {"type": "host", "field": "src"},
+        {"type": "destination", "field": "dst"},
+        {"type": "host", "field": "id.orig_h"},
+        {"type": "destination", "field": "id.resp_h"}
+      ],
+      "attributes": {"include": ["note", "msg", "sub", "src", "dst", "p", "actions", "suppress_for", "uid"]},
+      "identity": {"basis": "content"}
+    },
+    {
+      "when": [{"field": "_path", "equals": "weird"}],
+      "kind": "network.weird",
+      "attributes": {"include": ["name", "addl", "notice", "peer", "source", "uid", "id.resp_p"]},
+      "identity": {"basis": "content"}
+    },
+    {
+      "when": [{"field": "_path", "equals": "ssh"}],
+      "kind": "ssh.session",
+      "attributes": {"include": ["version", "auth_success", "auth_attempts", "direction", "client", "server", "cipher_alg", "mac_alg", "kex_alg", "host_key_alg", "host_key", "id.resp_p"]},
+      "identity": {"basis": "native", "native_id_field": "uid", "scope": ["_path"]}
+    },
+    {
+      "when": [{"field": "_path", "equals": "smtp"}],
+      "kind": "email.smtp",
+      "attributes": {"include": ["trans_depth", "helo", "mailfrom", "rcptto", "from", "to", "cc", "reply_to", "msg_id", "subject", "user_agent", "tls", "last_reply", "is_webmail", "id.resp_p"]},
+      "identity": {"basis": "content"}
+    }
+  ],
+  "identity": {"basis": "content"},
+  "classification": {"default": "internal"}
+}

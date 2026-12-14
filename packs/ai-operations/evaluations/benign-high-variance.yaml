@@ -1,0 +1,6 @@
+fixture: benign-high-variance
+description: Bursty but normal agents, including a demand surge that tokens follow, produce no finding.
+label: benign
+expect:
+  must_not_fire:
+    - {type: ai.abnormal_token_consumption, entity: {type: agent, id: agent-3}}

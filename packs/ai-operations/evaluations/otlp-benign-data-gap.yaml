@@ -1,0 +1,3 @@
+fixture: otlp-benign-data-gap
+description: The OTLP (Collector) form of benign-data-gap meets the same expectations. A 90-minute collector outage is a data gap; no finding.
+label: benign

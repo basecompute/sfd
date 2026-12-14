@@ -1,0 +1,29 @@
+id: ids-corroboration
+version: "1"
+description: A lower-severity IDS alert and an anomaly from this pack on the same host.
+output_signal: network-security.ids-corroborated-anomaly
+subject:
+  entity_type: host
+pattern:
+  type: co_occurrence
+  within: 1h
+  min_matches: 2
+  distinct_by: detector
+  slots:
+    - name: ids_alert
+      signals: [network-security.ids-alert-corroborating]
+      required: true
+    - name: anomaly
+      signals:
+        - network-security.outbound-volume
+        - network-security.new-destination
+        - network-security.recurring-connection
+        - network-security.unanswered-fan-out
+        - network-security.failed-connections
+        - network-security.dns-tunnelling
+        - network-security.sigma
+      required: true
+score:
+  base: 0.7
+severity:
+  base: medium

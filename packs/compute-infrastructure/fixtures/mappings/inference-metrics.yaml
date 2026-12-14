@@ -1,0 +1,11 @@
+kind:
+  field: metric
+event_time:
+  field: ts
+  formats: [rfc3339]
+entities:
+  - {type: inference_node, field: node, required: true}
+attributes:
+  include: [value, unit, model, model_revision]
+identity:
+  basis: content

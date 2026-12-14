@@ -1,0 +1,16 @@
+kind: detector
+id: unanswered-fan-out
+description: A host's unanswered connection attempts spread over many destinations or ports (a scan) or pile onto a few (a flood).
+type: fan-out
+config:
+  signal: network.flow
+  key: {entity: host}
+  value: {entity: destination}
+  spread_field: '["id.resp_p"]'
+  where:
+    - {field: resp_bytes, gt: 0, not: true}
+    - {field: conn_state, in: [SF, S1, S2, S3, established, closed], not: true}
+  window: 10m
+  min_distinct: 100
+  min_spread: 100
+  min_events: 2000

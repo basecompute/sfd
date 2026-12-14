@@ -1,0 +1,74 @@
+[package]
+name = "sfd-api"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sfd-connectors.workspace = true
+sfd-contracts.workspace = true
+sfd-state.workspace = true
+sfd-findings.workspace = true
+sfd-ingest.workspace = true
+sfd-investigation.workspace = true
+sfd-inference.workspace = true
+async-trait.workspace = true
+bytes.workspace = true
+chrono.workspace = true
+futures.workspace = true
+hex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+
+# HTTP server.
+axum = { version = "0.8.9", default-features = false, features = ["http1", "http2", "json", "query", "tokio", "tower-log"] }
+http = "1.6.0"
+http-body-util = "0.1.5"
+tower = { version = "0.5.3", default-features = false, features = ["util"] }
+# Already in Cargo.lock (0.6.11); MIT.
+tower-http = { version = "0.6.11", default-features = false, features = ["compression-gzip", "catch-panic"] }
+tokio-stream = { version = "0.1.19", default-features = false, features = ["sync"] }
+# OpenAPI document generation.
+utoipa = { version = "6.0.0", features = ["chrono"] }
+# Password hashing (Argon2id, PHC strings).
+argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "password-hash"] }
+# Constant-time comparison.
+subtle = "2.6.1"
+# OS randomness for tokens and salts.
+getrandom = "0.4.4"
+# Embedded dashboard assets.
+rust-embed = { version = "8.14.0", features = ["debug-embed"] }
+mime_guess = "2.0.5"
+# Query strings with repeated keys.
+serde_urlencoded = "0.7.1"
+# TLS termination.
+ring = { version = "0.17.14", default-features = false, features = ["alloc"] }
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
+rustls-pki-types = { version = "1.16.0", features = ["std"] }
+
+[features]
+# Seed scenario and the `ui_test_server` example for the dashboard's end-to-end tests.
+# Test-only: the daemon never enables it.
+ui-test-fixtures = []
+
+[[example]]
+name = "ui_test_server"
+required-features = ["ui-test-fixtures"]
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "stream"] }
+# Validates real responses against the OpenAPI schemas.
+jsonschema = { version = "0.65.0", default-features = false }
