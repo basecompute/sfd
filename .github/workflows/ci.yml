@@ -14,6 +14,8 @@ env:
   RUSTFLAGS: -D warnings
   # Without this, JetStream tests are skipped (and counted as ok) when nats-server is missing.
   SFD_REQUIRE_NATS: "1"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
 
 jobs:
   rust:
@@ -24,6 +26,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Free disk space (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
       - uses: dtolnay/rust-toolchain@1.98.1
         with:
           components: rustfmt, clippy
