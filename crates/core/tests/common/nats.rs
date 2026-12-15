@@ -51,6 +51,7 @@ impl NatsServer {
             );
             return None;
         };
+        let mut last_log = String::new();
         for _attempt in 0..5 {
             let store = tempfile::tempdir().expect("tempdir");
             let port = free_port();
@@ -58,7 +59,10 @@ impl NatsServer {
                 .args(["-js", "-a", "127.0.0.1", "-p", &port.to_string(), "-sd"])
                 .arg(store.path())
                 .stdout(Stdio::null())
-                .stderr(Stdio::null())
+                .stderr(
+                    std::fs::File::create(store.path().join("stderr.log"))
+                        .map_or_else(|_| Stdio::null(), Stdio::from),
+                )
                 .spawn()
                 .expect("spawn nats-server");
             let mut server = NatsServer {
@@ -69,8 +73,13 @@ impl NatsServer {
             if server.wait_ready().await {
                 return Some(server);
             }
+            last_log = std::fs::read_to_string(server._store.path().join("stderr.log"))
+                .unwrap_or_default();
         }
-        panic!("nats-server at {} did not become ready", bin.display());
+        panic!(
+            "nats-server at {} did not become ready: {last_log}",
+            bin.display()
+        );
     }
 
     async fn wait_ready(&mut self) -> bool {

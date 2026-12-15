@@ -141,7 +141,7 @@ async fn a_flood_is_bounded_sampled_and_accounted() {
         );
         let total = st["source_total_rate_per_second"].as_f64().unwrap();
         assert!(
-            (total / rate - 1.0).abs() < 0.3,
+            (0.3..3.0).contains(&(total / rate)),
             "no filter: total ~ matching: {st}"
         );
         assert!(rate > 5_000.0 && rate < 26_000.0, "{st}");

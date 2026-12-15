@@ -32,7 +32,7 @@ jobs:
       - name: Install nats-server (Linux)
         if: runner.os == 'Linux'
         run: |
-          curl -fsSL https://binaries.nats.dev/nats-io/nats-server/v2@latest | sh
+          curl -fsSL https://binaries.nats.dev/nats-io/nats-server/v2@v2.15.3 | sh
           sudo mv nats-server /usr/local/bin/
       - name: Install nats-server (macOS)
         if: runner.os == 'macOS'
