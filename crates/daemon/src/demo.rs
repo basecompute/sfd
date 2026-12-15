@@ -112,6 +112,12 @@ fn read_password() -> Result<String, String> {
     if let Ok(p) = std::env::var("SFD_DEMO_ADMIN_PASSWORD") {
         return Ok(p);
     }
+    if std::io::IsTerminal::is_terminal(&std::io::stdin()) {
+        let id = uuid::Uuid::now_v7().simple().to_string();
+        let p = id[id.len() - 16..].to_owned();
+        eprintln!("demo administrator password (generated): {p}");
+        return Ok(p);
+    }
     let mut line = String::new();
     std::io::BufRead::read_line(&mut std::io::stdin().lock(), &mut line)
         .map_err(|e| e.to_string())?;

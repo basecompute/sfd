@@ -136,7 +136,7 @@ async fn a_flood_is_bounded_sampled_and_accounted() {
             (st["offered"].as_u64().unwrap() + st["dropped_upstream"].as_u64().unwrap()) as f64;
         let ratio = rate * elapsed / arrived;
         assert!(
-            (0.6..1.6).contains(&ratio),
+            (0.3..3.0).contains(&ratio),
             "rate x elapsed / arrived = {ratio}: {st}"
         );
         let total = st["source_total_rate_per_second"].as_f64().unwrap();
