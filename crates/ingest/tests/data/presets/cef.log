@@ -1,0 +1,6 @@
+<134>Dec 12 06:00:00 fw1 CEF:0|Palo Alto Networks|PAN-OS|11.1.0|THREAT|url|3|rt=Dec 12 2026 06:00:00 GMT deviceExternalId=0123456789 src=10.0.0.12 dst=203.0.113.80 spt=51544 dpt=443 proto=TCP suser=corp\\alice act=block-url request=https://bad.example.net/payload cs2=malware cs2Label=URL Category msg=blocked by policy \= web-filter
+<134>Dec 12 06:00:01 ids-01 CEF:0|Trend Micro|Deep Security Agent|20.0.1|4000000|Eicar_test_file|6|cn1=1 cn1Label=Host ID dvchost=web-07 TrendMicroDsTenant=Primary filePath=C:\\Users\\bob\\Downloads\\eicar.com act=Quarantine msg=Realtime suser=bob rt=1796104801000
+<134>2026-12-12T06:00:02Z gw.example.org CEF:0|Check Point|VPN-1 & FireWall-1|R81|Log|Drop|Unknown|src=198.51.100.9 dst=10.0.0.5 spt=40112 dpt=22 proto=tcp act=Drop deviceDirection=0 msg=Line one\nline two with a pipe | inside
+CEF:0|Acme|Mail Gateway|2.3|spam|Spam detected|Very-High|suser=attacker@example.com duser=ops@example.net msg=Spam score 9.7 outcome=quarantined rt=Dec 12 2026 06:00:03.250 UTC
+<134>Dec 12 06:00:04 fw1 this is not a CEF message at all
+<134>Dec 12 06:00:05 fw1 CEF:0|only|three

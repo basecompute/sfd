@@ -13,3 +13,4 @@ web/test-results
 web/playwright-report
 deploy/secrets
 *.log
+!crates/ingest/tests/data/**/*.log

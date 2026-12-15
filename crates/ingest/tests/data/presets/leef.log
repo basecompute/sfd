@@ -1,0 +1,5 @@
+<13>Dec 12 06:00:00 qradar-1 LEEF:1.0|Microsoft|MSExchange|2016|15345|src=10.0.0.21	dst=10.0.0.3	sev=5	cat=anomaly	srcPort=81	dstPort=21	usrName=joe.black	devTime=Dec 12 2026 06:00:00	identHostName=ws-21
+<13>Dec 12 06:00:01 fw-2 LEEF:2.0|Lancope|StealthWatch|7.4|41|^|src=10.0.0.5^dst=192.0.2.1^srcPort=50511^dstPort=443^proto=TCP^sev=7^cat=Data Hoarding^devTime=2026-12-12 06:00:01.250^devTimeFormat=yyyy-MM-dd HH:mm:ss.SSS^msg=a\^b
+<13>Dec 12 06:00:02 fw-3 LEEF:2.0|Fortinet|FortiGate|7.2|traffic|x09|srcPreNAT=172.16.0.4	dstPreNAT=198.51.100.200	srcPort=60000	dstPort=53	proto=udp	action=accept	devTime=1796104802000
+LEEF:1.0|IBM|Guardium|11.5|Policy Violation|usrName=dbadmin	src=10.0.0.77	sev=9	devTime=Dec 12 2026 06:00:03 +0000	devTimeFormat=MMM dd yyyy HH:mm:ss Z
+<13>Dec 12 06:00:04 fw-3 LEEF:3.0|V|P|1|E|a=1
