@@ -636,10 +636,7 @@ async fn a_failing_provider_opens_the_breaker_and_never_fails_the_caller() {
 
 #[tokio::test]
 async fn an_unreachable_or_refused_provider_is_unavailable_not_an_error() {
-    let port = {
-        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        l.local_addr().unwrap().port()
-    };
+    let port = 1;
     let e = env(&reputation(port, ""), vec![port]).await;
     let r = e
         .service
