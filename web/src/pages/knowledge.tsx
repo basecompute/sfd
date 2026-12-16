@@ -18,7 +18,7 @@ import { PageHeader } from '@/components/page';
 import { SafeText } from '@/components/safe-text';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHead, cardSurface, nestedPanel } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
@@ -26,6 +26,7 @@ import { ModelText } from '@/features/investigations/shared';
 import { canRefresh, EXPIRY_CHOICES, expiryFrom, FactScope, kindLabel, KnowledgeTabs, modeInfo, refreshText, sourceProblems } from '@/features/knowledge/shared';
 import { useDisplay } from '@/features/packs/display';
 import { humanize } from '@/lib/text';
+import { cn } from '@/lib/utils';
 import { formatAbsolute, formatRelative } from '@/lib/time';
 import { useNow } from '@/lib/use-now';
 
@@ -87,17 +88,17 @@ function Sources({ operate }: { operate: boolean }) {
   });
   return (
     <Card data-testid="knowledge-sources">
-      <CardHeader>
-        <CardTitle>Sources</CardTitle>
-        <span className="text-xs text-fg-muted">Configured in the knowledge section of the configuration; nothing is sent anywhere unless a source's mode says so</span>
-      </CardHeader>
+      <CardHead
+        title="Sources"
+        description="Configured in the knowledge section of the configuration; nothing is sent anywhere unless a source's mode says so"
+      />
       <CardContent>
         <DataRegion
           query={q}
           label="Knowledge sources"
           isEmpty={(d) => d.items.length === 0}
           empty={
-            <EmptyState icon={BookOpen} title="No knowledge sources.">
+            <EmptyState inline icon={BookOpen} title="No knowledge sources.">
               No source is configured and no dataset is stored. Investigations still get case memory and the facts below. An administrator adds sources in the knowledge section of the configuration.
             </EmptyState>
           }
@@ -187,7 +188,7 @@ function Sources({ operate }: { operate: boolean }) {
                       {operate ? (
                         <TD>
                           {canRefresh(s) ? (
-                            <Button size="sm" variant="outline" onClick={() => refresh.mutate(s.source_id)} disabled={busy} aria-label={`Refresh now: ${s.source_id}`}>
+                            <Button variant="secondary" onClick={() => refresh.mutate(s.source_id)} disabled={busy} aria-label={`Refresh now: ${s.source_id}`}>
                               <RefreshCw aria-hidden="true" className={busy ? 'animate-spin motion-reduce:animate-none' : undefined} /> {busy ? 'Refreshing…' : 'Refresh now'}
                             </Button>
                           ) : (
@@ -228,7 +229,7 @@ function useInvalidateFacts() {
 function LoadMore({ q }: { q: { hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: () => unknown } }) {
   if (!q.hasNextPage) return null;
   return (
-    <Button variant="outline" size="sm" className="mt-2" onClick={() => void q.fetchNextPage()} disabled={q.isFetchingNextPage}>
+    <Button variant="secondary" className="mt-2" onClick={() => void q.fetchNextPage()} disabled={q.isFetchingNextPage}>
       {q.isFetchingNextPage ? 'Loading…' : 'Load more'}
     </Button>
   );
@@ -268,10 +269,7 @@ function ProposedFacts({ operate }: { operate: boolean }) {
   const busy = confirm.isPending || reject.isPending;
   return (
     <Card data-testid="proposed-facts">
-      <CardHeader>
-        <CardTitle>Proposed facts awaiting review</CardTitle>
-        <span className="text-xs text-fg-muted">Suggested by a model stage at the end of an investigation</span>
-      </CardHeader>
+      <CardHead title="Proposed facts awaiting review" description="Suggested by a model stage at the end of an investigation" />
       <CardContent className="space-y-3">
         <Alert tone="info" data-testid="proposed-not-used">
           <CircleAlert aria-hidden="true" />
@@ -326,7 +324,7 @@ function ProposedFacts({ operate }: { operate: boolean }) {
                     {operate ? (
                       <div className="flex flex-wrap gap-2 pt-0.5">
                         <Button
-                          size="sm"
+                          variant="secondary"
                           disabled={busy}
                           onClick={() => {
                             setExpiry('never');
@@ -335,7 +333,7 @@ function ProposedFacts({ operate }: { operate: boolean }) {
                         >
                           <Check aria-hidden="true" /> Confirm
                         </Button>
-                        <Button size="sm" variant="outline" disabled={busy} onClick={() => reject.mutate(f.fact_id)}>
+                        <Button variant="secondary" disabled={busy} onClick={() => reject.mutate(f.fact_id)}>
                           <X aria-hidden="true" /> Reject
                         </Button>
                       </div>
@@ -355,7 +353,7 @@ function ProposedFacts({ operate }: { operate: boolean }) {
         description="Once confirmed it is an environment fact: investigations of matching entities are given it as an operator-confirmed statement."
         footer={
           <>
-            <Button variant="outline" onClick={() => setConfirming(null)} data-autofocus="">
+            <Button variant="secondary" onClick={() => setConfirming(null)} data-autofocus="">
               Cancel
             </Button>
             <Button
@@ -429,7 +427,7 @@ function AddFact() {
   const ready = entityType.trim() !== '' && value.trim() !== '' && length > 0 && length <= 300;
   return (
     <form
-      className="space-y-3 rounded-md border border-border p-3"
+      className={cn(nestedPanel, 'space-y-3')}
       aria-label="Add an environment fact"
       data-testid="add-fact"
       onSubmit={(e) => {
@@ -517,10 +515,7 @@ function EnvironmentFacts({ operate }: { operate: boolean }) {
   });
   return (
     <Card data-testid="environment-facts">
-      <CardHeader>
-        <CardTitle>Environment facts</CardTitle>
-        <span className="text-xs text-fg-muted">Statements operators stand behind; investigations of matching entities are given them</span>
-      </CardHeader>
+      <CardHead title="Environment facts" description="Statements operators stand behind; investigations of matching entities are given them" />
       <CardContent className="space-y-3">
         <DataRegion
           query={q}
@@ -566,7 +561,7 @@ function EnvironmentFacts({ operate }: { operate: boolean }) {
                       <TD className="text-xs whitespace-nowrap">{f.expires_at ? formatAbsolute(f.expires_at) : 'Never'}</TD>
                       {operate ? (
                         <TD>
-                          <Button size="sm" variant="outline" onClick={() => setRemoving(f)} disabled={remove.isPending} aria-label={`Remove the fact about ${f.scope.entity_type} ${f.scope.value}`.slice(0, 160)}>
+                          <Button variant="secondary" onClick={() => setRemoving(f)} disabled={remove.isPending} aria-label={`Remove the fact about ${f.scope.entity_type} ${f.scope.value}`.slice(0, 160)}>
                             <Trash2 aria-hidden="true" /> Remove
                           </Button>
                         </TD>
@@ -588,7 +583,7 @@ function EnvironmentFacts({ operate }: { operate: boolean }) {
         title="Remove this fact?"
         footer={
           <>
-            <Button variant="outline" onClick={() => setRemoving(null)} data-autofocus="">
+            <Button variant="secondary" onClick={() => setRemoving(null)} data-autofocus="">
               Keep it
             </Button>
             <Button
@@ -620,7 +615,7 @@ function RejectedFacts() {
   const [open, setOpen] = React.useState(false);
   const { q, items } = useFacts('rejected', open);
   return (
-    <details className="rounded-lg border border-border bg-surface px-4 py-2.5" onToggle={(e) => setOpen(e.currentTarget.open)} data-testid="rejected-facts">
+    <details className={cn(cardSurface, 'px-5 py-3')} onToggle={(e) => setOpen(e.currentTarget.open)} data-testid="rejected-facts">
       <summary className="cursor-pointer text-sm font-semibold">Rejected proposals</summary>
       <div className="pt-2">
         {open ? (

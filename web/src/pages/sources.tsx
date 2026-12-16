@@ -2,7 +2,7 @@
 import { ExternalLinks } from '@/features/external-links';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { ArrowLeft, Database, FlaskConical, Plus, Power } from 'lucide-react';
+import { Database, FlaskConical, Plus, Power } from 'lucide-react';
 import * as React from 'react';
 import { api, call } from '@/api/client';
 import { describeError } from '@/api/errors';
@@ -13,12 +13,14 @@ import { useAccess } from '@/app/auth';
 import { useDocumentTitle } from '@/app/title';
 import { DataRegion, EmptyState, ErrorPanel } from '@/components/data-region';
 import { ClassificationBadge, HealthBadge } from '@/components/indicators';
-import { NotAvailable, PageHeader, Properties } from '@/components/page';
+import { BackLink } from '@/components/back-link';
+import { NotAvailable, PageHeader, Properties, SectionLabel } from '@/components/page';
 import { LongText, SafeText } from '@/components/safe-text';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
+import { Card, CardContent, CardHead } from '@/components/ui/card';
+import { Table, TBody, TD, TH, THead, TR, rowLink } from '@/components/ui/table';
+import { tabClass, tabList } from '@/components/ui/tabs';
 import { ConfigChangeDialog } from '@/features/config-change';
 import { useConfigRevision } from '@/features/config-revision';
 import { CreateResourceDialog } from '@/features/create-resource';
@@ -93,7 +95,7 @@ export function SourcesPage() {
         }
       >
         {(d) => (
-          <Table>
+          <Table framed>
             <caption className="sr-only">Configured sources</caption>
             <THead>
               <TR>
@@ -112,11 +114,11 @@ export function SourcesPage() {
                 const hs = sourceHealth(s, staleKinds);
                 return (
                   <TR key={s.id}>
-                    <TD>
-                      <Link to="/sources/$sourceId" params={{ sourceId: s.id }}>
+                    <TD className="whitespace-nowrap">
+                      <Link to="/sources/$sourceId" params={{ sourceId: s.id }} className={rowLink}>
                         <SafeText value={s.id} mono max={60} expandable={false} />
                       </Link>
-                      <span className="block text-xs text-fg-subtle">{s.type}</span>
+                      <span className="block text-xs text-fg-muted">{s.type}</span>
                     </TD>
                     <TD>
                       <SourceModeBadge mode={s.mode} />
@@ -125,7 +127,7 @@ export function SourcesPage() {
                       <HealthBadge value={hs.value} label={hs.label} />
                       <IdleNote source={s} detail={h.data?.report?.detail} />
                     </TD>
-                    <TD>
+                    <TD className="text-xs whitespace-nowrap text-fg-muted">
                       {s.last_event_at ? (
                         <time dateTime={s.last_event_at} title={formatAbsolute(s.last_event_at)}>
                           {formatRelative(s.last_event_at, now)}
@@ -134,10 +136,10 @@ export function SourcesPage() {
                         <span className="text-fg-muted">Never</span>
                       )}
                     </TD>
-                    <TD className="text-right tabular-nums">{s.events_per_second != null ? `${s.events_per_second.toFixed(1)}/s` : '—'}</TD>
-                    <TD className="text-right tabular-nums">{s.lag_seconds != null ? formatDuration(s.lag_seconds) : '—'}</TD>
+                    <TD className="text-right whitespace-nowrap tabular-nums">{s.events_per_second != null ? `${s.events_per_second.toFixed(1)}/s` : '—'}</TD>
+                    <TD className="text-right whitespace-nowrap tabular-nums">{s.lag_seconds != null ? formatDuration(s.lag_seconds) : '—'}</TD>
                     <TD className="text-right tabular-nums">{s.records_rejected}</TD>
-                    <TD className="max-w-64 text-xs text-danger-fg">{s.last_error ? <SafeText value={s.last_error} max={120} /> : <span className="text-fg-subtle">—</span>}</TD>
+                    <TD className="min-w-48 max-w-64 text-xs text-danger-fg">{s.last_error ? <SafeText value={s.last_error} max={120} /> : <span className="text-fg-subtle">—</span>}</TD>
                   </TR>
                 );
               })}
@@ -167,9 +169,7 @@ export function SourceDetailPage() {
   const now = useNow();
   return (
     <>
-      <Link to="/sources" className="mb-2 inline-flex items-center gap-1 text-sm">
-        <ArrowLeft aria-hidden="true" className="size-4" /> Sources
-      </Link>
+      <BackLink to="/sources" className="mb-4">Sources</BackLink>
       <DataRegion query={q} label="Source">
         {(s) => (
           <div className="space-y-4">
@@ -184,13 +184,13 @@ export function SourceDetailPage() {
                 </>
               }
               actions={
-                <Button variant="outline" onClick={() => setToggle(true)} disabled={baseRevision === undefined}>
+                <Button variant="secondary" onClick={() => setToggle(true)} disabled={baseRevision === undefined}>
                   <Power aria-hidden="true" /> {s.enabled ? 'Disable source' : 'Enable source'}
                 </Button>
               }
             />
             {canTail ? (
-              <div role="tablist" aria-label="Source views" className="flex gap-1 border-b border-border">
+              <div role="tablist" aria-label="Source views" className={tabList}>
                 {(['overview', 'live'] as const).map((t) => (
                   <button
                     key={t}
@@ -200,7 +200,7 @@ export function SourceDetailPage() {
                     aria-controls={`source-tab-${t}`}
                     id={`source-tabbtn-${t}`}
                     onClick={() => void navigateTab({ search: { tab: t === 'overview' ? undefined : t }, replace: true })}
-                    className={tab === t ? '-mb-px border-b-2 border-primary px-3 py-1.5 text-sm font-medium' : 'px-3 py-1.5 text-sm text-fg-muted hover:text-fg'}
+                    className={tabClass(tab === t)}
                   >
                     {t === 'overview' ? 'Overview' : 'Live events'}
                   </button>
@@ -215,9 +215,7 @@ export function SourceDetailPage() {
             <div role="tabpanel" id="source-tab-overview" aria-labelledby="source-tabbtn-overview" className="space-y-4">
             <div className="grid gap-4 xl:grid-cols-2">
               <Card>
-                <CardHeader>
-                  <CardTitle>Ingestion</CardTitle>
-                </CardHeader>
+                <CardHead title="Ingestion" />
                 <CardContent>
                   <Properties
                     items={[
@@ -235,10 +233,7 @@ export function SourceDetailPage() {
                 </CardContent>
               </Card>
               <Card>
-                <CardHeader>
-                  <CardTitle>Configuration</CardTitle>
-                  <span className="text-xs text-fg-muted">Secrets are shown as references only</span>
-                </CardHeader>
+                <CardHead title="Configuration" description="Secrets are shown as references only" />
                 <CardContent>
                   <LongText value={s.config} mono label="Source configuration" />
                 </CardContent>
@@ -292,10 +287,7 @@ function SourceCoverage({
   const affected = (cov?.plugins ?? []).filter((p) => [...p.missing_required, ...p.stale_required, ...p.missing_optional].some((k) => s.kinds.includes(k)));
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Coverage</CardTitle>
-        {cov ? <span className="text-xs text-fg-muted">As of {formatAbsolute(cov.as_of)}</span> : null}
-      </CardHeader>
+      <CardHead title="Coverage" description={cov ? <>As of {formatAbsolute(cov.as_of)}</> : null} />
       <CardContent className="space-y-3">
         {!cov ? (
           <p className="text-sm text-warn-fg">{covLoading ? 'Loading coverage…' : 'Coverage has not been computed yet.'}</p>
@@ -325,7 +317,7 @@ function SourceCoverage({
           </Table>
         )}
         <div>
-          <h3 className="mb-1 text-xs font-semibold text-fg-muted uppercase">Packs this source feeds</h3>
+          <SectionLabel as="h3" className="mb-1">Packs this source feeds</SectionLabel>
           {fed.length === 0 ? (
             <p className="text-sm text-fg-muted">No enabled pack uses the event kinds this source provides.</p>
           ) : (
@@ -342,7 +334,7 @@ function SourceCoverage({
           )}
         </div>
         <div>
-          <h3 className="mb-1 text-xs font-semibold text-fg-muted uppercase">Detectors and correlators this source feeds</h3>
+          <SectionLabel as="h3" className="mb-1">Detectors and correlators this source feeds</SectionLabel>
           {feeds.length === 0 ? (
             <p className="text-sm text-fg-muted">{cov ? 'No detector consumes the event kinds this source provides.' : 'Unknown until coverage is computed.'}</p>
           ) : (
@@ -380,7 +372,7 @@ function SourceCoverage({
         </div>
         {affected.length ? (
           <div>
-            <h3 className="mb-1 text-xs font-semibold text-fg-muted uppercase">Detectors short of this source's data</h3>
+            <SectionLabel as="h3" className="mb-1">Detectors short of this source's data</SectionLabel>
             <ul className="space-y-1 text-sm">
               {affected.map((p) => (
                 <li key={p.id} className="flex flex-wrap items-center gap-2">
@@ -409,12 +401,14 @@ function SourceTest({ id }: { id: string }) {
   const r = test.data;
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Test connection</CardTitle>
-        <Button size="sm" variant="outline" onClick={() => test.mutate()} disabled={test.isPending}>
-          <FlaskConical aria-hidden="true" /> {test.isPending ? 'Testing… (up to 10 s)' : 'Test and preview'}
-        </Button>
-      </CardHeader>
+      <CardHead
+        title="Test connection"
+        action={
+          <Button variant="secondary" onClick={() => test.mutate()} disabled={test.isPending}>
+            <FlaskConical aria-hidden="true" /> {test.isPending ? 'Testing… (up to 10 s)' : 'Test and preview'}
+          </Button>
+        }
+      />
       <CardContent className="space-y-3">
         <p className="text-xs text-fg-muted">A bounded, read-only request for up to 10 sample events. Sensitive fields are redacted by the server.</p>
         {test.isError ? <ErrorPanel error={test.error} what="the test result" onRetry={() => test.mutate()} /> : null}

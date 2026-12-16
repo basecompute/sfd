@@ -6,6 +6,7 @@ import { Pill } from '@/components/indicators';
 import { SafeText } from '@/components/safe-text';
 import { humanize } from '@/lib/text';
 import { cn } from '@/lib/utils';
+import { tabClass, tabList } from '@/components/ui/tabs';
 
 const KINDS: Record<string, string> = {
   mitre_attack: 'MITRE ATT&CK',
@@ -111,13 +112,12 @@ export function CaseReviewBadge({ c }: { c: Pick<S.Case, 'verdict' | 'model_conc
 }
 
 export function KnowledgeTabs({ current }: { current: 'sources' | 'cases' }) {
-  const cls = (on: boolean) => cn('rounded-md px-2.5 py-1 text-sm no-underline', on ? 'bg-surface-3 font-semibold text-fg' : 'text-fg-muted hover:bg-surface-2');
   return (
-    <nav aria-label="Knowledge sections" className="mb-3 flex flex-wrap gap-1">
-      <Link to="/knowledge" className={cls(current === 'sources')} aria-current={current === 'sources' ? 'page' : undefined}>
+    <nav aria-label="Knowledge sections" className={cn(tabList, 'mb-4')}>
+      <Link to="/knowledge" className={tabClass(current === 'sources')} aria-current={current === 'sources' ? 'page' : undefined}>
         Sources and facts
       </Link>
-      <Link to="/knowledge/cases" className={cls(current === 'cases')} aria-current={current === 'cases' ? 'page' : undefined}>
+      <Link to="/knowledge/cases" className={tabClass(current === 'cases')} aria-current={current === 'cases' ? 'page' : undefined}>
         Case memory
       </Link>
     </nav>

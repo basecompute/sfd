@@ -93,7 +93,7 @@ export function SyntheticCheckPanel({ check, canRun }: { check: ReturnType<typeo
     <div className="space-y-2" data-testid="synthetic-check" data-phase={state.phase}>
       {state.phase === 'idle' || state.phase === 'error' || state.phase === 'timeout' ? (
         canRun ? (
-          <Button size="sm" onClick={run} disabled={starting}>
+          <Button onClick={run} disabled={starting}>
             <FlaskConical aria-hidden="true" /> {starting ? 'Starting…' : state.phase === 'idle' ? 'Run the end-to-end check' : 'Run it again'}
           </Button>
         ) : (

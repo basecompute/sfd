@@ -13,6 +13,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox, Label, Textarea } from '@/components/ui/input';
 import { Dialog } from '@/components/ui/dialog';
+import { alertStrong } from '@/components/ui/alert';
 import { humanize } from '@/lib/text';
 
 export type InferenceSubmit = (opts: { dryRun: boolean; confirmEgress: boolean; idempotencyKey: string; comment: string }) => Promise<S.InferenceWriteResult>;
@@ -172,11 +173,11 @@ export function InferenceChangeDialog({
       role="alertdialog"
       title={step === 'egress' ? 'Confirm egress widening' : title}
       description={step === 'egress' ? 'Read each item. Data may leave your trust boundary once this is applied.' : summary}
-      className="w-[min(48rem,calc(100vw-2rem))]"
+      size="lg"
       footer={
         step === 'egress' ? (
           <>
-            <Button variant="outline" onClick={() => setStep('review')} disabled={busy} data-autofocus="">
+            <Button variant="secondary" onClick={() => setStep('review')} disabled={busy} data-autofocus="">
               Back
             </Button>
             <Button variant="destructive" onClick={() => void apply(true)} disabled={busy || !confirmed}>
@@ -185,11 +186,11 @@ export function InferenceChangeDialog({
           </>
         ) : (
           <>
-            <Button variant="outline" onClick={onClose} disabled={busy}>
+            <Button variant="secondary" onClick={onClose} disabled={busy}>
               Cancel
             </Button>
             {children ? (
-              <Button variant="outline" onClick={() => void dryRun()} disabled={busy}>
+              <Button variant="secondary" onClick={() => void dryRun()} disabled={busy}>
                 Validate (dry run)
               </Button>
             ) : null}
@@ -210,7 +211,7 @@ export function InferenceChangeDialog({
         <div className="space-y-3" data-testid="egress-confirmation">
           <ul className="space-y-2">
             {widening.map((w, i) => (
-              <li key={i} className="rounded-md border-2 border-danger-border bg-danger-bg p-2.5 text-danger-fg">
+              <li key={i} className={alertStrong}>
                 <p className="font-semibold">
                   {wideningTitle(w.kind)}: <code>{w.id}</code>
                 </p>

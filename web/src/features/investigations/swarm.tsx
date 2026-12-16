@@ -1,13 +1,15 @@
 /** The swarm of an escalated stage: the specialists the host selected, what each reported, the quorum, the disagreements and what the lead decided. */
+import { SectionLabel } from '@/components/page';
 import { CircleAlert, CircleCheck, CircleDashed, CircleHelp, CircleX, Hourglass, Scale, ShieldQuestion, TriangleAlert, Users, type LucideIcon } from 'lucide-react';
 import type * as S from '@/api/schemas';
 import { Pill, severityLabel, type Tone } from '@/components/indicators';
 import { SafeText } from '@/components/safe-text';
 import { Alert } from '@/components/ui/alert';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHead, nestedPanel } from '@/components/ui/card';
 import { humanize } from '@/lib/text';
 import { formatAbsolute } from '@/lib/time';
 import { ModelText } from './shared';
+import { cn } from '@/lib/utils';
 
 const ROLES: Record<string, string> = {
   network: 'Network',
@@ -121,7 +123,7 @@ function Specialist({ s }: { s: S.SwarmSpecialist }) {
   const lean = r ? (LEANING[r.leaning_applied] ?? { label: `Leaning: ${humanize(r.leaning_applied).toLowerCase()}`, tone: 'neutral' as Tone, icon: CircleHelp }) : null;
   const adjustments = [...(r?.adjustments ?? []), ...s.notes];
   return (
-    <li className="space-y-2 rounded-md border border-border p-3" data-testid="specialist" data-role={s.role} data-status={s.status}>
+    <li className={cn(nestedPanel, 'space-y-2')} data-testid="specialist" data-role={s.role} data-status={s.status}>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <strong className="font-semibold">
           <SafeText value={roleLabel(s.role)} max={80} expandable={false} />
@@ -198,14 +200,11 @@ export function SwarmCard({ swarm, outcome, classification }: { swarm: S.Swarm; 
   const decided = swarm.outcome === 'decided';
   return (
     <Card data-testid="swarm" data-outcome={swarm.outcome ?? 'running'}>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-1.5">
-          <Users aria-hidden="true" className="size-4" /> Specialist team
-        </CardTitle>
-        <span className="text-xs text-fg-muted">
-          {humanize(swarm.stage)} stage, started {formatAbsolute(swarm.started_at)} · the host chose the team; reports are model-written and unverified
-        </span>
-      </CardHeader>
+      <CardHead
+        icon={Users}
+        title="Specialist team"
+        description={<>{humanize(swarm.stage)} stage, started {formatAbsolute(swarm.started_at)} · the host chose the team; reports are model-written and unverified</>}
+      />
       <CardContent className="space-y-3">
         {!swarm.engaged ? (
           <Alert tone="neutral" data-testid="swarm-not-engaged">
@@ -238,7 +237,7 @@ export function SwarmCard({ swarm, outcome, classification }: { swarm: S.Swarm; 
             ) : null}
             {swarm.disagreements.length ? (
               <section aria-label="Disagreements the host found" data-testid="swarm-host-disagreements">
-                <h4 className="text-xs font-semibold text-fg-muted">Disagreements the host found ({swarm.disagreements.length})</h4>
+                <SectionLabel as="h4">Disagreements the host found ({swarm.disagreements.length})</SectionLabel>
                 <ul className="mt-1 list-disc pl-4 text-sm">
                   {swarm.disagreements.map((x, i) => (
                     <li key={i}>
@@ -250,7 +249,7 @@ export function SwarmCard({ swarm, outcome, classification }: { swarm: S.Swarm; 
             ) : null}
             {swarm.lead_disagreements.length ? (
               <section aria-label="Disagreements the lead listed" data-testid="swarm-lead-disagreements" className="space-y-1.5">
-                <h4 className="text-xs font-semibold text-fg-muted">Disagreements the lead listed ({swarm.lead_disagreements.length})</h4>
+                <SectionLabel as="h4">Disagreements the lead listed ({swarm.lead_disagreements.length})</SectionLabel>
                 {swarm.lead_disagreements.map((x, i) => (
                   <ModelText key={i} text={x} withheld={null} classification={classification} label="Lead (model-written, unverified)" />
                 ))}
@@ -263,7 +262,7 @@ export function SwarmCard({ swarm, outcome, classification }: { swarm: S.Swarm; 
               <p className="text-xs text-fg-muted">The lead listed no disagreement where the host found one.</p>
             ) : null}
             <section aria-label="Specialists">
-              <h4 className="mb-1.5 text-xs font-semibold text-fg-muted">Specialists ({swarm.specialists.length})</h4>
+              <SectionLabel as="h4" className="mb-1.5">Specialists ({swarm.specialists.length})</SectionLabel>
               <ul className="space-y-3">
                 {swarm.specialists.map((s) => (
                   <Specialist key={s.role} s={s} />

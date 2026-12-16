@@ -1,7 +1,7 @@
 /** Integrations: outputs (destinations), trust boundary, classification limits, delivery stats, test, dead letters. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { Cable, Inbox, Pencil, Plus, RotateCcw, Send, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Cable, ChevronRight, Inbox, Pencil, Plus, RotateCcw, Send, ShieldAlert, ShieldCheck } from 'lucide-react';
 import * as React from 'react';
 import { api, call, newIdempotencyKey } from '@/api/client';
 import { describeError } from '@/api/errors';
@@ -17,13 +17,14 @@ import { PageHeader } from '@/components/page';
 import { LongText, SafeLink, SafeText } from '@/components/safe-text';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Label, Select } from '@/components/ui/input';
-import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
+import { Card, CardContent, CardHead, MetricGrid, nestedPanel } from '@/components/ui/card';
+import { FilterSelect } from '@/components/ui/filter-select';
+import { Table, TBody, TD, TH, THead, TR, rowLink } from '@/components/ui/table';
 import { CreateResourceDialog } from '@/features/create-resource';
 import { useConfigRevision } from '@/features/config-revision';
 import { humanize } from '@/lib/text';
 import { formatAbsolute, formatDuration } from '@/lib/time';
+import { cn } from '@/lib/utils';
 
 export function IntegrationsPage() {
   useDocumentTitle('Integrations');
@@ -41,21 +42,25 @@ export function IntegrationsPage() {
       <div className="space-y-4">
         {showOutputs ? (
           <Card>
-            <CardHeader>
-              <CardTitle>Outputs</CardTitle>
-              {canConfigure ? (
-                <Button size="sm" onClick={() => setAdding(true)} disabled={baseRevision === undefined}>
-                  <Plus aria-hidden="true" /> Add output
-                </Button>
-              ) : null}
-            </CardHeader>
+            <CardHead
+              icon={Cable}
+              title="Outputs"
+              description={o.data ? `${String(o.data.items.length)} configured · where findings are delivered` : 'Where findings are delivered'}
+              action={
+                canConfigure ? (
+                  <Button icon={Plus} onClick={() => setAdding(true)} disabled={baseRevision === undefined}>
+                    Add output
+                  </Button>
+                ) : null
+              }
+            />
             <CardContent>
               <DataRegion
                 query={o}
                 label="Outputs"
                 isEmpty={(d) => d.items.length === 0}
                 empty={
-                  <EmptyState icon={Cable} title="No outputs are configured.">
+                  <EmptyState inline icon={Cable} title="No outputs are configured.">
                     Findings stay in this dashboard and the API until an output (webhook, chat, incident tool) is configured.
                   </EmptyState>
                 }
@@ -152,9 +157,47 @@ function OutputCard({ o, highlighted, baseRevision }: { o: S.OutputView; highlig
     onError: (e) => toast({ tone: 'danger', title: 'Test could not be sent', detail: describeError(e).message }),
   });
   return (
-    <section aria-label={`Output ${o.id}`} className={highlighted ? 'rounded-md border-2 border-focus p-3' : 'rounded-md border border-border p-3'}>
+    <section aria-label={`Output ${o.id}`} className={cn(nestedPanel, highlighted && 'ring-2 ring-focus')}>
+      {/* The actions sit under the title below lg and at its right from lg, whatever the output is called. */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+        <div className="flex min-w-0 items-start gap-3 lg:flex-1">
+          <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-sm font-semibold text-fg-muted">
+            {(KIND_NAMES[d.kind] ?? d.kind).charAt(0).toUpperCase()}
+          </span>
+          <div className="min-w-0">
+            <h3 className="flex flex-wrap items-center gap-2 font-medium">
+              <SafeText value={o.id} mono />
+              <HealthBadge value={!o.enabled ? 'disabled' : o.state === 'running' ? 'ok' : o.state} label={!o.enabled ? 'Disabled' : humanize(o.state)} />
+              {o.breaker !== 'closed' ? <Pill tone="danger" icon={ShieldAlert} label={`Circuit ${humanize(o.breaker).toLowerCase()}`} /> : null}
+            </h3>
+            <p className="mt-0.5 text-sm text-fg-muted">
+              {KIND_NAMES[d.kind] ?? humanize(d.kind)} to <SafeText value={d.destination} mono /> ({d.address_class})
+              {d.leaves_trust_boundary ? null : (
+                <span className="ml-2 inline-flex items-center gap-1 text-xs whitespace-nowrap">
+                  <ShieldCheck aria-hidden="true" className="size-3.5" /> Stays inside the trust boundary
+                </span>
+              )}
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+          <Button variant="secondary" icon={Pencil} onClick={() => setEditing(true)} disabled={baseRevision === undefined || !canConfigure}>
+            Edit
+          </Button>
+          <Button
+            variant="secondary"
+            icon={Send}
+            onClick={() => test.mutate()}
+            disabled={test.isPending || !o.enabled || !canConfigure}
+            title={TEST_NOTES[d.kind] ?? 'Sends a test notification marked as a test.'}
+            aria-describedby={`test-note-${o.id}`}
+          >
+            {test.isPending ? 'Sending…' : 'Send test notification'}
+          </Button>
+        </div>
+      </div>
       {d.leaves_trust_boundary ? (
-        <Alert tone="danger" className="mb-3 border-2" data-testid="leaves-trust-boundary">
+        <Alert tone="danger" className="mt-3" data-testid="leaves-trust-boundary">
           <ShieldAlert aria-hidden="true" />
           <div>
             <p className="font-semibold">This output sends findings outside the trust boundary.</p>
@@ -164,94 +207,59 @@ function OutputCard({ o, highlighted, baseRevision }: { o: S.OutputView; highlig
           </div>
         </Alert>
       ) : null}
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h3 className="font-semibold">
-            <SafeText value={o.id} mono />
-          </h3>
-          <p className="text-sm text-fg-muted">
-            {KIND_NAMES[d.kind] ?? humanize(d.kind)} to <SafeText value={d.destination} mono /> ({d.address_class})
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <HealthBadge value={!o.enabled ? 'disabled' : o.state === 'running' ? 'ok' : o.state} label={!o.enabled ? 'Disabled' : humanize(o.state)} />
-          {o.breaker !== 'closed' ? <Pill tone="danger" icon={ShieldAlert} label={`Circuit ${humanize(o.breaker).toLowerCase()}`} /> : null}
-          {d.leaves_trust_boundary ? (
-            <Pill tone="warn" icon={ShieldAlert} label="Leaves the trust boundary" />
-          ) : (
-            <Pill tone="neutral" icon={ShieldCheck} label="Stays inside the trust boundary" />
-          )}
-          <Button size="sm" variant="outline" onClick={() => setEditing(true)} disabled={baseRevision === undefined || !canConfigure}>
-            <Pencil aria-hidden="true" /> Edit
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => test.mutate()}
-            disabled={test.isPending || !o.enabled || !canConfigure}
-            title={TEST_NOTES[d.kind] ?? 'Sends a test notification marked as a test.'}
-            aria-describedby={`test-note-${o.id}`}
-          >
-            <Send aria-hidden="true" /> {test.isPending ? 'Sending…' : 'Send test notification'}
-          </Button>
-        </div>
-      </div>
-      <p className="mt-2 text-sm" data-testid="output-ceiling">
-        <strong className="font-semibold">Classification ceiling: {humanize(d.max_classification)}.</strong> {ceilingText(d.max_classification)} Findings above it are {aboveCeiling(d.on_exceed)}.
-      </p>
-      <p id={`test-note-${o.id}`} className="text-xs text-fg-muted" data-testid="output-test-note">
-        Send test notification: {TEST_NOTES[d.kind] ?? 'sends a test notification marked as a test.'}
-      </p>
-      <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4 xl:grid-cols-8">
-        <div>
-          <dt className="text-xs text-fg-muted">Max classification</dt>
-          <dd>{humanize(d.max_classification)}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-fg-muted">Above it</dt>
-          <dd>{humanize(d.on_exceed)}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-fg-muted">Signed</dt>
-          <dd>{d.signed ? 'Yes' : 'No'}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-fg-muted">Delivered</dt>
-          <dd className="tabular-nums">{o.delivered.toLocaleString()}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-fg-muted">Pending</dt>
-          <dd className="tabular-nums">{o.pending}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-fg-muted">Failed (dead letters)</dt>
-          <dd className={o.dead ? 'font-semibold text-danger-fg tabular-nums' : 'tabular-nums'}>{o.dead}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-fg-muted">Oldest pending</dt>
-          <dd>{formatDuration(o.oldest_pending_age_seconds)}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-fg-muted">Last success</dt>
-          <dd>{o.last_success_at ? formatAbsolute(o.last_success_at) : 'Never'}</dd>
-        </div>
-      </dl>
+      <MetricGrid
+        className="mt-4 xl:grid-cols-4"
+        items={[
+          { label: 'Delivered', value: o.delivered.toLocaleString() },
+          { label: 'Pending', value: o.pending, hint: o.pending ? `Oldest ${formatDuration(o.oldest_pending_age_seconds)}` : undefined },
+          { label: 'Failed (dead letters)', value: o.dead, tone: o.dead ? 'danger' : undefined },
+          { label: 'Last success', value: <span className="text-sm font-medium">{o.last_success_at ? formatAbsolute(o.last_success_at) : 'Never'}</span> },
+        ]}
+      />
       {o.last_error ? (
-        <p className="mt-2 text-sm text-danger-fg">
+        <p className="mt-3 text-sm text-danger-fg">
           Last error: <SafeText value={o.last_error} max={400} />
         </p>
       ) : null}
       <CreateResourceDialog kind="outputs" open={editing} onClose={() => setEditing(false)} baseRevision={baseRevision} edit={edit} />
-      <details className="mt-2">
-        <summary className="cursor-pointer text-sm">Routing and configuration</summary>
-        <div className="mt-2 grid gap-3 xl:grid-cols-2">
-          <div>
-            <p className="mb-1 text-xs text-fg-muted">Routing</p>
-            <LongText value={o.routing ?? 'Default routing'} mono />
-          </div>
-          <div>
-            <p className="mb-1 text-xs text-fg-muted">Configuration (secrets as references)</p>
-            <LongText value={o.config} mono />
+      <details className="group/o mt-3 border-t border-divider pt-3">
+        <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-sm text-fg-muted select-none hover:text-fg [&::-webkit-details-marker]:hidden">
+          <ChevronRight aria-hidden="true" className="size-4 transition-transform group-open/o:rotate-90" /> Delivery policy and configuration
+        </summary>
+        <div className="mt-3 space-y-3 pl-5.5">
+          <p className="text-sm" data-testid="output-ceiling">
+            <strong className="font-semibold">Classification ceiling: {humanize(d.max_classification)}.</strong> {ceilingText(d.max_classification)} Findings above it are {aboveCeiling(d.on_exceed)}.
+          </p>
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-4">
+            <div>
+              <dt className="text-xs text-fg-muted">Max classification</dt>
+              <dd>{humanize(d.max_classification)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-fg-muted">Above it</dt>
+              <dd>{humanize(d.on_exceed)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-fg-muted">Signed</dt>
+              <dd>{d.signed ? 'Yes' : 'No'}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-fg-muted">Oldest pending</dt>
+              <dd>{formatDuration(o.oldest_pending_age_seconds)}</dd>
+            </div>
+          </dl>
+          <p id={`test-note-${o.id}`} className="text-xs text-fg-muted" data-testid="output-test-note">
+            Send test notification: {TEST_NOTES[d.kind] ?? 'sends a test notification marked as a test.'}
+          </p>
+          <div className="grid gap-3 xl:grid-cols-2">
+            <div>
+              <p className="mb-1 text-xs text-fg-muted">Routing</p>
+              <LongText value={o.routing ?? 'Default routing'} mono />
+            </div>
+            <div>
+              <p className="mb-1 text-xs text-fg-muted">Configuration (secrets as references)</p>
+              <LongText value={o.config} mono />
+            </div>
           </div>
         </div>
       </details>
@@ -283,27 +291,19 @@ function DeadLetters({ output, onOutput, outputs: outputIds }: { output: string 
   const ids = Array.from(new Set([...outputIds, ...(output ? [output] : [])]));
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Dead-letter queue</CardTitle>
-        <div className="flex items-center gap-2">
-          <Label htmlFor="dl-output">Output</Label>
-          <Select id="dl-output" value={output ?? ''} onChange={(e) => onOutput(e.target.value || undefined)}>
-            <option value="">All outputs</option>
-            {ids.map((id) => (
-              <option key={id} value={id}>
-                {id}
-              </option>
-            ))}
-          </Select>
-        </div>
-      </CardHeader>
+      <CardHead
+        icon={Inbox}
+        title="Dead-letter queue"
+        description="Deliveries that exhausted their retries"
+        action={<FilterSelect id="dl-output" label="Output" icon={Cable} value={output ?? ''} onChange={(v) => onOutput(v || undefined)} options={[{ value: '', label: 'All outputs' }, ...ids.map((id) => ({ value: id, label: id }))]} />}
+      />
       <CardContent>
         {!access.can('retry_deliveries') ? <p className="mb-2 text-xs text-fg-muted">You cannot retry deliveries on this server.</p> : null}
         <DataRegion
           query={q}
           label="Dead-lettered deliveries"
           isEmpty={(d) => d.items.length === 0}
-          empty={<EmptyState icon={Inbox} title="No dead-lettered deliveries." />}
+          empty={<EmptyState inline icon={Inbox} title="No dead-lettered deliveries." />}
         >
           {(d) => (
             <>
@@ -332,7 +332,7 @@ function DeadLetters({ output, onOutput, outputs: outputIds }: { output: string 
                   {d.items.map((x) => (
                     <TR key={x.event_id}>
                       <TD>
-                        <Link to="/findings/$findingId" params={{ findingId: x.finding_id }}>
+                        <Link to="/findings/$findingId" params={{ findingId: x.finding_id }} className={rowLink}>
                           <SafeText value={x.finding_id} mono max={40} expandable={false} />
                         </Link>
                         <span className="block text-xs text-fg-subtle">revision {x.revision}</span>
@@ -349,8 +349,8 @@ function DeadLetters({ output, onOutput, outputs: outputIds }: { output: string 
                       <TD className="text-xs whitespace-nowrap">{formatAbsolute(x.updated_at)}</TD>
                       <TD>
                         {access.can('retry_deliveries') ? (
-                          <Button size="sm" variant="outline" disabled={retry.isPending} onClick={() => retry.mutate({ id: x.event_id, key: newIdempotencyKey() })} aria-label={`Retry delivery of ${x.finding_id} to ${x.output_id}`}>
-                            <RotateCcw aria-hidden="true" /> Retry
+                          <Button variant="secondary" icon={RotateCcw} disabled={retry.isPending} onClick={() => retry.mutate({ id: x.event_id, key: newIdempotencyKey() })} aria-label={`Retry delivery of ${x.finding_id} to ${x.output_id}`}>
+                            Retry
                           </Button>
                         ) : null}
                       </TD>

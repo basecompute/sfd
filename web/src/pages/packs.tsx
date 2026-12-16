@@ -1,7 +1,7 @@
 /** Packs and monitors: installed packs, coverage, enable/disable; monitors with their compiled plan (read-only). */
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
-import { ArrowLeft, Blocks, Gauge, Power } from 'lucide-react';
+import { Blocks, Gauge, Power } from 'lucide-react';
 import * as React from 'react';
 import { api, call } from '@/api/client';
 import { qk } from '@/api/keys';
@@ -11,10 +11,11 @@ import { useAccess } from '@/app/auth';
 import { useDocumentTitle } from '@/app/title';
 import { DataRegion, EmptyState } from '@/components/data-region';
 import { HealthBadge, Pill } from '@/components/indicators';
-import { NotAvailable, PageHeader, Properties } from '@/components/page';
+import { BackLink } from '@/components/back-link';
+import { NotAvailable, PageHeader, Properties, SectionLabel } from '@/components/page';
 import { LongText, SafeText } from '@/components/safe-text';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHead } from '@/components/ui/card';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { ConfigChangeDialog } from '@/features/config-change';
 import { CoverageStatusBadge } from '@/features/coverage';
@@ -47,15 +48,13 @@ export function PacksPage() {
       <div className="space-y-4">
         {access.has('packs') ? (
           <Card>
-            <CardHeader>
-              <CardTitle>Packs</CardTitle>
-            </CardHeader>
+            <CardHead title="Packs" />
             <CardContent>
               <DataRegion
                 query={p}
                 label="Packs"
                 isEmpty={(d) => d.items.length === 0}
-                empty={<EmptyState icon={Blocks} title="No packs are installed." />}
+                empty={<EmptyState inline icon={Blocks} title="No packs are installed." />}
               >
                 {(d) => (
                   <Table>
@@ -107,12 +106,9 @@ export function PacksPage() {
         ) : null}
         {access.has('monitors') ? (
           <Card>
-            <CardHeader>
-              <CardTitle>Monitors</CardTitle>
-              <span className="text-xs text-fg-muted">Read-only in this build</span>
-            </CardHeader>
+            <CardHead title="Monitors" description="Read-only in this build" />
             <CardContent>
-              <DataRegion query={m} label="Monitors" isEmpty={(d) => d.items.length === 0} empty={<EmptyState icon={Gauge} title="No monitors are defined." />}>
+              <DataRegion query={m} label="Monitors" isEmpty={(d) => d.items.length === 0} empty={<EmptyState inline icon={Gauge} title="No monitors are defined." />}>
                 {(d) => <MonitorTable items={d.items} />}
               </DataRegion>
             </CardContent>
@@ -156,7 +152,7 @@ function MonitorTable({ items }: { items: S.MonitorView[] }) {
               <CoverageStatusBadge value={x.coverage} />
             </TD>
             <TD>{x.last_evaluated_at ? formatAbsolute(x.last_evaluated_at) : 'Never'}</TD>
-            <TD className="max-w-64 text-xs text-danger-fg">{x.last_error ? <SafeText value={x.last_error} max={160} /> : <span className="text-fg-subtle">—</span>}</TD>
+            <TD className="min-w-48 max-w-64 text-xs text-danger-fg">{x.last_error ? <SafeText value={x.last_error} max={160} /> : <span className="text-fg-subtle">—</span>}</TD>
           </TR>
         ))}
       </TBody>
@@ -175,9 +171,7 @@ export function PackDetailPage() {
   const [toggle, setToggle] = React.useState(false);
   return (
     <>
-      <Link to="/packs" className="mb-2 inline-flex items-center gap-1 text-sm">
-        <ArrowLeft aria-hidden="true" className="size-4" /> Packs and monitors
-      </Link>
+      <BackLink to="/packs" className="mb-4">Packs and monitors</BackLink>
       <DataRegion query={q} label="Pack">
         {(p) => {
           const disp = parseDisplay(p.display);
@@ -199,16 +193,14 @@ export function PackDetailPage() {
                   </>
                 }
                 actions={
-                  <Button variant="outline" onClick={() => setToggle(true)} disabled={baseRevision === undefined}>
+                  <Button variant="secondary" onClick={() => setToggle(true)} disabled={baseRevision === undefined}>
                     <Power aria-hidden="true" /> {p.enabled ? 'Disable pack' : 'Enable pack'}
                   </Button>
                 }
               />
               <div className="grid gap-4 xl:grid-cols-2">
                 <Card>
-                  <CardHeader>
-                    <CardTitle>Requirements and coverage</CardTitle>
-                  </CardHeader>
+                  <CardHead title="Requirements and coverage" />
                   <CardContent className="space-y-3">
                     <Properties
                       items={[
@@ -219,7 +211,7 @@ export function PackDetailPage() {
                     />
                     {gaps.length ? (
                       <div>
-                        <h3 className="mb-1 text-xs font-semibold text-fg-muted uppercase">Not provided by any configured source</h3>
+                        <SectionLabel as="h3" className="mb-1">Not provided by any configured source</SectionLabel>
                         <ul className="space-y-0.5 text-sm">
                           {gaps.map((g) => (
                             <li key={g.kind}>
@@ -263,10 +255,7 @@ export function PackDetailPage() {
                   </CardContent>
                 </Card>
                 <Card>
-                  <CardHeader>
-                    <CardTitle>Display metadata</CardTitle>
-                    <span className="text-xs text-fg-muted">Declared by the pack; used as plain data</span>
-                  </CardHeader>
+                  <CardHead title="Display metadata" description="Declared by the pack; used as plain data" />
                   <CardContent className="space-y-2 text-sm">
                     <Properties
                       items={[
@@ -286,19 +275,14 @@ export function PackDetailPage() {
               </div>
               {p.config !== undefined && p.config !== null ? (
                 <Card>
-                  <CardHeader>
-                    <CardTitle>Configuration</CardTitle>
-                    <span className="text-xs text-fg-muted">Secrets as references only</span>
-                  </CardHeader>
+                  <CardHead title="Configuration" description="Secrets as references only" />
                   <CardContent>
                     <LongText value={p.config} mono label="Pack configuration" />
                   </CardContent>
                 </Card>
               ) : null}
               <Card>
-                <CardHeader>
-                  <CardTitle>Monitors</CardTitle>
-                </CardHeader>
+                <CardHead title="Monitors" />
                 <CardContent>{packMonitors.length ? <MonitorTable items={packMonitors} /> : <p className="text-sm text-fg-muted">This pack defines no monitors.</p>}</CardContent>
               </Card>
               <ConfigChangeDialog
@@ -333,9 +317,7 @@ export function MonitorDetailPage() {
   const q = useQuery({ ...monitor(monitorId), enabled: access.can('read_packs') });
   return (
     <>
-      <Link to="/packs" className="mb-2 inline-flex items-center gap-1 text-sm">
-        <ArrowLeft aria-hidden="true" className="size-4" /> Packs and monitors
-      </Link>
+      <BackLink to="/packs" className="mb-4">Packs and monitors</BackLink>
       <DataRegion query={q} label="Monitor">
         {(x) => (
           <div className="space-y-4">
@@ -359,19 +341,13 @@ export function MonitorDetailPage() {
             ) : null}
             <div className="grid gap-4 xl:grid-cols-2">
               <Card>
-                <CardHeader>
-                  <CardTitle>Compiled plan</CardTitle>
-                  <span className="text-xs text-fg-muted">What the runtime actually executes</span>
-                </CardHeader>
+                <CardHead title="Compiled plan" description="What the runtime actually executes" />
                 <CardContent>
                   <LongText value={x.plan} mono label="Compiled plan" max={20000} />
                 </CardContent>
               </Card>
               <Card>
-                <CardHeader>
-                  <CardTitle>Definition</CardTitle>
-                  <span className="text-xs text-fg-muted">As authored (redacted)</span>
-                </CardHeader>
+                <CardHead title="Definition" description="As authored (redacted)" />
                 <CardContent>
                   <LongText value={x.definition} mono label="Monitor definition" max={20000} />
                 </CardContent>

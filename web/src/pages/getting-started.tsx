@@ -9,6 +9,7 @@ import { useDocumentTitle } from '@/app/title';
 import { FreshnessStamp } from '@/components/data-region';
 import { PageHeader } from '@/components/page';
 import { Button } from '@/components/ui/button';
+import { cardSurface } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CreateResourceDialog, type ResourceKind } from '@/features/create-resource';
 import { SyntheticCheckPanel, useSyntheticCheck } from '@/features/synthetic-check';
@@ -76,7 +77,7 @@ export function GettingStartedPage() {
       detail: anySource ? `${String(sourceList?.length ?? ov.data?.sources.length ?? 0)} source(s) configured.` : 'Nothing is monitored until at least one source is connected.',
       action: admin && access.has('sources') ? (
         <span className="flex flex-wrap gap-2">
-          <Button size="sm" onClick={() => setAdding('sources')} disabled={baseRevision === undefined}>
+          <Button onClick={() => setAdding('sources')} disabled={baseRevision === undefined}>
             Add a source
           </Button>
           <Link to="/sources" className="self-center text-sm">
@@ -120,7 +121,7 @@ export function GettingStartedPage() {
       detail: 'Deliver findings to a webhook, chat or incident tool. Without one, findings stay in the dashboard and API.',
       action: admin && access.has('outputs') ? (
         <span className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" onClick={() => setAdding('outputs')} disabled={baseRevision === undefined}>
+          <Button variant="secondary" onClick={() => setAdding('outputs')} disabled={baseRevision === undefined}>
             Add an output
           </Button>
           <Link to="/integrations" className="self-center text-sm">
@@ -146,16 +147,21 @@ export function GettingStartedPage() {
   const remaining = steps.filter((s) => s.state === 'todo').length;
 
   return (
-    <>
+    // A single-column checklist, left-aligned like every other page and kept to a readable width.
+    <div className="w-full max-w-3xl">
       <PageHeader
         title="Setup checklist"
         description={remaining ? `${String(remaining)} required step${remaining === 1 ? '' : 's'} left. Until they are done, an empty findings list says nothing about the environment.` : 'Every available setup step is done.'}
-        meta={ov.data ? <FreshnessStamp at={ov.dataUpdatedAt} label="Checked" /> : null}
       />
+      {ov.data ? (
+        <div className="mb-2 flex justify-end">
+          <FreshnessStamp at={ov.dataUpdatedAt} label="Checked" />
+        </div>
+      ) : null}
       {!admin ? <p className="mb-3 text-sm text-fg-muted">An administrator completes these steps; you can see their state.</p> : null}
-      <ol className="max-w-3xl space-y-2">
+      <ol className="space-y-3">
         {steps.map((s, i) => (
-          <li key={s.id} className={cn('flex gap-3 rounded-lg border bg-surface px-4 py-3', s.state === 'todo' ? 'border-warn-border' : 'border-border')}>
+          <li key={s.id} className={cn('flex gap-3.5 px-5 py-4', cardSurface, s.state === 'todo' && 'ring-1 ring-warn-border')}>
             <StateIcon state={s.state} />
             <div className="min-w-0 flex-1">
               <h2 className="text-sm font-semibold">
@@ -170,6 +176,6 @@ export function GettingStartedPage() {
       </ol>
       {src.isPending && admin ? <Skeleton className="mt-2 h-4 w-40" /> : null}
       {adding ? <CreateResourceDialog kind={adding} open onClose={() => setAdding(null)} baseRevision={baseRevision} /> : null}
-    </>
+    </div>
   );
 }
