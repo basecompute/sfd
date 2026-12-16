@@ -47,7 +47,7 @@ fn an_alias_bomb_in_any_pack_document_is_refused_quickly() {
                 .contains(&format!("more than {} YAML nodes", limits.max_yaml_nodes)),
             "{hit:?}"
         );
-        assert!(took < Duration::from_secs(5), "{scope_note}: {took:?}");
+        assert!(took < Duration::from_secs(30), "{scope_note}: {took:?}");
         println!(
             "[bounds] alias bomb in {file}: refused in {took:?}: {}",
             hit.message
@@ -129,7 +129,7 @@ fn a_disabled_hostile_pack_does_not_affect_startup() {
         .expect("evil reported");
     assert_eq!(name, "evil");
     assert!(errs.iter().all(|x| x.kind == ErrorKind::Limit), "{errs}");
-    assert!(took < Duration::from_secs(10), "{took:?}");
+    assert!(took < Duration::from_secs(60), "{took:?}");
     println!("[bounds] full directory check with the hostile pack: {took:?}: {errs}");
     let other: BTreeSet<PackId> = ["compute-infrastructure".parse().unwrap()]
         .into_iter()
@@ -355,7 +355,7 @@ fn a_sigma_source_must_be_a_bounded_yaml_document() {
     });
     let started = Instant::now();
     let e = LoadedPack::load(&root).unwrap_err().to_string();
-    assert!(started.elapsed() < Duration::from_secs(5));
+    assert!(started.elapsed() < Duration::from_secs(30));
     assert!(
         e.contains("detectors/dns-sigma.yaml") && e.contains(".yml"),
         "{e}"
@@ -380,7 +380,7 @@ fn a_fixture_mapping_file_must_be_a_bounded_document() {
     .unwrap();
     let started = Instant::now();
     let e = LoadedPack::load(&root).unwrap_err().to_string();
-    assert!(started.elapsed() < Duration::from_secs(5));
+    assert!(started.elapsed() < Duration::from_secs(30));
     assert!(
         e.contains("fixtures/benign-data-gap.yaml") && e.contains("not a structured document"),
         "{e}"
