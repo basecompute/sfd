@@ -1,7 +1,7 @@
 /** Case memory: one compact case per finding. */
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
-import { Archive, ArrowLeft } from 'lucide-react';
+import { Archive } from 'lucide-react';
 import { ApiError } from '@/api/errors';
 import { caseRecord, casesInfinite, useCursorRestart } from '@/api/queries';
 import type * as S from '@/api/schemas';
@@ -10,11 +10,12 @@ import { NotFoundOrNoAccess } from '@/app/route-states';
 import { useDocumentTitle } from '@/app/title';
 import { DataRegion, EmptyState } from '@/components/data-region';
 import { ClassificationBadge, SeverityBadge, StatusBadge } from '@/components/indicators';
+import { BackLink } from '@/components/back-link';
 import { PageHeader, Properties } from '@/components/page';
 import { SafeText } from '@/components/safe-text';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
+import { Card, CardContent, CardHead } from '@/components/ui/card';
+import { Table, TBody, TD, TH, THead, TR, rowLink } from '@/components/ui/table';
 import { EntityLink } from '@/features/findings/components';
 import { ModelText } from '@/features/investigations/shared';
 import { CaseReviewBadge, KnowledgeTabs } from '@/features/knowledge/shared';
@@ -50,7 +51,7 @@ export function CasesPage() {
       >
         {() => (
           <>
-            <Table>
+            <Table framed>
               <caption className="sr-only">Cases, most recently updated first</caption>
               <THead>
                 <TR>
@@ -65,7 +66,7 @@ export function CasesPage() {
                 {items.map((c) => (
                   <TR key={c.case_id} data-case-id={c.case_id}>
                     <TD>
-                      <Link to="/knowledge/cases/$caseId" params={{ caseId: c.case_id }} className="font-medium">
+                      <Link to="/knowledge/cases/$caseId" params={{ caseId: c.case_id }} className={rowLink}>
                         {display.findingTypeLabel(c.finding_type)}
                       </Link>
                       <span className="block text-xs text-fg-muted">
@@ -101,7 +102,7 @@ export function CasesPage() {
               </TBody>
             </Table>
             {q.hasNextPage ? (
-              <Button variant="outline" size="sm" className="mt-2" onClick={() => void q.fetchNextPage()} disabled={q.isFetchingNextPage}>
+              <Button variant="secondary" className="mt-2" onClick={() => void q.fetchNextPage()} disabled={q.isFetchingNextPage}>
                 {q.isFetchingNextPage ? 'Loading…' : 'Load more'}
               </Button>
             ) : null}
@@ -118,9 +119,7 @@ export function CaseDetailPage() {
   const q = useQuery({ ...caseRecord(caseId), retry: false });
   return (
     <>
-      <Link to="/knowledge/cases" className="mb-2 inline-flex items-center gap-1 text-sm">
-        <ArrowLeft aria-hidden="true" className="size-4" /> Case memory
-      </Link>
+      <BackLink to="/knowledge/cases" className="mb-4">Case memory</BackLink>
       {q.error instanceof ApiError && q.error.kind === 'not_found' ? (
         <NotFoundOrNoAccess />
       ) : (
@@ -159,9 +158,7 @@ function CaseView({ c }: { c: S.Case }) {
       />
       <div className="grid gap-4 xl:grid-cols-2">
         <Card>
-          <CardHeader>
-            <CardTitle>Operator verdict</CardTitle>
-          </CardHeader>
+          <CardHead title="Operator verdict" />
           <CardContent className="space-y-2 text-sm" data-testid="case-verdict">
             {c.verdict ? (
               <p>
@@ -183,10 +180,7 @@ function CaseView({ c }: { c: S.Case }) {
           </CardContent>
         </Card>
         <Card>
-          <CardHeader>
-            <CardTitle>Model conclusion, unreviewed</CardTitle>
-            <span className="text-xs text-fg-muted">Not a fact; a later model sees only the decision word</span>
-          </CardHeader>
+          <CardHead title="Model conclusion, unreviewed" description="Not a fact; a later model sees only the decision word" />
           <CardContent className="space-y-2 text-sm" data-testid="case-model-conclusion">
             {mc ? (
               <>
@@ -212,9 +206,7 @@ function CaseView({ c }: { c: S.Case }) {
         </Card>
       </div>
       <Card>
-        <CardHeader>
-          <CardTitle>What the case records</CardTitle>
-        </CardHeader>
+        <CardHead title="What the case records" />
         <CardContent>
           <Properties
             items={[

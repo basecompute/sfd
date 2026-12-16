@@ -208,7 +208,7 @@ export function ConflictDialog({
       footer={
         conflict ? (
           <>
-            <Button variant="outline" onClick={onClose}>
+            <Button variant="secondary" onClick={onClose} data-autofocus="">
               Keep the current state
             </Button>
             <Button onClick={() => onRetry(conflict)} disabled={!stillAllowed}>
@@ -227,7 +227,7 @@ export function ConflictDialog({
               </p>
               <ul className="space-y-1">
                 {changes.map((c) => (
-                  <li key={c.revision} className="rounded border border-border bg-surface-2 px-2 py-1">
+                  <li key={c.revision} className="rounded-md border border-border bg-surface-2 px-2 py-1">
                     Revision {c.revision}: {humanize(c.change).toLowerCase()} by {actorText(c.actor)}
                     {c.fields.length ? ` (${c.fields.map((f) => humanize(f).toLowerCase()).join(', ')})` : ''}
                     {c.evidence_added ? `, ${String(c.evidence_added)} new evidence ${c.evidence_added === 1 ? 'item' : 'items'}` : ''}

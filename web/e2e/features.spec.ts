@@ -16,6 +16,7 @@ test('setup checklist: the end-to-end synthetic check runs and its finding is sh
   await expect(page.locator('header').getByText('Test', { exact: true }).first()).toBeVisible();
   await page.goto('/findings?status=all');
   await expect(page.locator('tr', { hasText: '[SYNTHETIC TEST]' })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Filter/ }).click();
   await page.getByLabel('Include test findings').check();
   await expect(page).toHaveURL(/test=include/);
   await expect(page.locator('tr', { hasText: '[SYNTHETIC TEST]' }).getByText('Test', { exact: true })).toBeVisible();
@@ -203,12 +204,14 @@ test('links to your own tools: values encoded, observed range filled, https or l
   const detail = (await (await page.request.get(`/v1/findings/${SEED.network}`)).json()) as { finding: { entities: { type: string; id: string }[]; first_observed_at: string } };
   const entity = detail.finding.entities[0]!;
   await page.goto(`/findings/${SEED.network}`);
-  const header = page.locator('header').filter({ has: page.getByRole('heading', { level: 1 }) });
-  const kibana = header.getByRole('link', { name: /Logs in Kibana/ }).first();
+  // The finding's own look-ups (observed range) sit in Related entities, folded away until opened.
+  const related = page.locator('details', { has: page.locator('summary', { hasText: 'Related entities' }) });
+  await related.locator('summary').click();
+  const kibana = related.getByRole('link', { name: /Logs in Kibana/ }).first();
   await expect(kibana).toHaveAttribute('href', new RegExp(`^https://kibana\\.example\\.internal/.*host:${encodeURIComponent(entity.id).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
   await expect(kibana).toHaveAttribute('rel', 'noopener noreferrer');
   await expect(kibana).toContainText('(kibana.example.internal)');
-  const grafana = header.getByRole('link', { name: /Metrics in Grafana/ }).first();
+  const grafana = related.getByRole('link', { name: /Metrics in Grafana/ }).first();
   await expect(grafana).toHaveAttribute('href', new RegExp(`from=${String(Date.parse(detail.finding.first_observed_at))}`));
   await expect(page.locator('article[id^="ev-"]').first().getByTestId('external-links')).toBeVisible();
   expect(upstream).toBeTruthy();

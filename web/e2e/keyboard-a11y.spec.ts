@@ -128,6 +128,7 @@ for (const [name, viewport] of [
       }
       await page.goto('/findings?severity=high,critical&confidence=low');
       for (const label of ['Severity', 'Confidence', 'Analysis', 'Pack']) {
+        await page.getByRole('button', { name: /^Filter/ }).click();
         await page.getByRole('button', { name: new RegExp(`^${label}:`) }).click();
         for (const p of await clippedControls(page)) problems.push(`popover ${label}: ${p}`);
         await page.keyboard.press('Escape');

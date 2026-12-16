@@ -3,22 +3,33 @@ import { CircleAlert, MessageSquareWarning, ShieldX } from 'lucide-react';
 import type * as S from '@/api/schemas';
 import { statusLabel } from '@/components/indicators';
 import { SafeText } from '@/components/safe-text';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHead, nestedPanel } from '@/components/ui/card';
+import { Alert } from '@/components/ui/alert';
 import { humanize } from '@/lib/text';
 import { formatAbsolute } from '@/lib/time';
 
 /** Inbox flag: an external system reports a status that awaits confirmation. */
-export function ExternalReportFlag({ count }: { count: number | null | undefined }) {
+/** compact: a short visible label for a crowded row; the full wording stays for screen readers. */
+export function ExternalReportFlag({ count, compact }: { count: number | null | undefined; compact?: boolean }) {
   if (!count) return null;
+  const full = `External system reports resolved: confirm${count > 1 ? ` (${String(count)})` : ''}`;
   return (
-    <span
-      className="inline-flex shrink-0 items-center gap-1 rounded border border-warn-border bg-warn-bg px-1 text-[0.7rem] font-semibold text-warn-fg"
+    <Badge
+      tone="warn"
       data-testid="external-assertion-flag"
       title="An external system reported a status for this finding. It was not applied: an operator must confirm it."
     >
-      <MessageSquareWarning aria-hidden="true" className="size-3" />
-      External system reports resolved: confirm{count > 1 ? ` (${String(count)})` : ''}
-    </span>
+      <MessageSquareWarning aria-hidden="true" />
+      {compact ? (
+        <>
+          <span aria-hidden="true">Report to confirm{count > 1 ? ` (${String(count)})` : ''}</span>
+          <span className="sr-only">{full}</span>
+        </>
+      ) : (
+        full
+      )}
+    </Badge>
   );
 }
 
@@ -50,32 +61,34 @@ export function ExternalAssertions({ finding, assertions, actions }: { finding: 
   const pending = assertions.filter((a) => assertionState(a) === 'pending' && !settled(a));
   return (
     <Card data-testid="external-assertions">
-      <CardHeader>
-        <CardTitle as="h2" className="flex items-center gap-1.5">
-          <MessageSquareWarning aria-hidden="true" className="size-4" /> Reports from external systems
-        </CardTitle>
-        <span className="text-xs text-fg-muted">Claims made by other tools, not verified facts</span>
-      </CardHeader>
+      <CardHead
+        as="h2"
+        icon={MessageSquareWarning}
+        title="Reports from external systems"
+        description="Claims made by other tools, not verified facts"
+      />
       <CardContent className="space-y-3">
         {pending.length ? (
-          <div className="rounded-md border border-warn-border bg-warn-bg p-3 text-sm text-warn-fg" data-testid="external-assertion-pending">
-            <p className="flex items-start gap-1.5 font-medium">
-              <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-              {pending.length === 1 ? 'An external system says' : `${String(pending.length)} external reports say`} this finding is{' '}
-              {pending.map((a) => statusLabel(a.asserted_status).toLowerCase()).filter((v, i, xs) => xs.indexOf(v) === i).join(' or ')}. That has not been applied.
-            </p>
-            <p className="mt-1">
-              Check the finding yourself. If the report is right, change the status here; otherwise leave it. The finding is now{' '}
-              <strong>{statusLabel(finding.status).toLowerCase()}</strong> at revision {finding.revision}.
-            </p>
-            {actions ? <div className="mt-2 flex flex-wrap gap-2">{actions}</div> : null}
-          </div>
+          <Alert tone="warn" data-testid="external-assertion-pending">
+            <CircleAlert aria-hidden="true" />
+            <div>
+              <p className="font-medium">
+                {pending.length === 1 ? 'An external system says' : `${String(pending.length)} external reports say`} this finding is{' '}
+                {pending.map((a) => statusLabel(a.asserted_status).toLowerCase()).filter((v, i, xs) => xs.indexOf(v) === i).join(' or ')}. That has not been applied.
+              </p>
+              <p className="mt-1">
+                Check the finding yourself. If the report is right, change the status here; otherwise leave it. The finding is now{' '}
+                <strong>{statusLabel(finding.status).toLowerCase()}</strong> at revision {finding.revision}.
+              </p>
+              {actions ? <div className="mt-2 flex flex-wrap gap-2">{actions}</div> : null}
+            </div>
+          </Alert>
         ) : null}
         <ol className="space-y-2 text-sm">
           {assertions.map((a, i) => {
             const state = assertionState(a);
             return (
-              <li key={i} className="rounded-md border border-border p-2" data-assertion-state={state}>
+              <li key={i} className={nestedPanel} data-assertion-state={state}>
                 <p>
                   <span className="font-medium">
                     {formatAbsolute(a.at)}: <SafeText value={a.output || 'an output'} mono max={80} expandable={false} /> reported “

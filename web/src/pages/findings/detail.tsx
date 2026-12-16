@@ -6,16 +6,24 @@ import { ExternalLinks as ToolLinks } from '@/features/external-links';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useCanGoBack, useNavigate, useParams, useRouter } from '@tanstack/react-router';
 import {
-  ArrowLeft,
+  Archive,
+  Boxes,
   CircleAlert,
   ClipboardCheck,
+  Cpu,
   ExternalLink,
   FileSearch,
+  FileText,
+  Gauge,
+  History,
   Lightbulb,
   ListChecks,
   MessageSquare,
   RotateCcw,
   ScrollText,
+  Send,
+  SlidersHorizontal,
+  Telescope,
 } from 'lucide-react';
 import * as React from 'react';
 import { api, call, newIdempotencyKey } from '@/api/client';
@@ -36,6 +44,7 @@ import { useAccess } from '@/app/auth';
 import { useKeys } from '@/app/shortcuts';
 import { useDocumentTitle } from '@/app/title';
 import { toast } from '@/app/toast';
+import { BackLink } from '@/components/back-link';
 import { DataRegion, ErrorPanel, FreshnessStamp } from '@/components/data-region';
 import {
   AnalysisBadge,
@@ -53,7 +62,10 @@ import {
 import { LongText, SafeLink, SafeText } from '@/components/safe-text';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { AccordionItem } from '@/components/ui/accordion';
+import { Card, CardContent, CardHead, cardSurface } from '@/components/ui/card';
+import { Kbd } from '@/components/ui/toolbar';
+import { Properties, SectionLabel } from '@/components/page';
 import { Label, Textarea } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
@@ -68,6 +80,7 @@ import { useDisplay } from '@/features/packs/display';
 import { humanize, neutralize } from '@/lib/text';
 import { formatAbsolute, formatRelative } from '@/lib/time';
 import { useNow } from '@/lib/use-now';
+import { cn } from '@/lib/utils';
 import { ConfirmActionDialog } from './inbox';
 import { CheckCircle2, CircleDot, FlaskConical, HelpCircle, XCircle } from 'lucide-react';
 
@@ -102,7 +115,7 @@ export function FindingDetailPage() {
     const notFound = q.error instanceof ApiError && q.error.kind === 'not_found';
     return (
       <div className="max-w-2xl space-y-3">
-        <BackLink />
+        <BackLink to="/findings">Findings</BackLink>
         {notFound ? (
           <NotFoundOrNoAccess />
         ) : (
@@ -112,14 +125,6 @@ export function FindingDetailPage() {
     );
   }
   return <FindingView detail={q.data} query={q} />;
-}
-
-function BackLink() {
-  return (
-    <Link to="/findings" className="inline-flex items-center gap-1 text-sm">
-      <ArrowLeft aria-hidden="true" className="size-4" /> Findings
-    </Link>
-  );
 }
 
 function FindingView({ detail, query }: { detail: S.FindingDetail; query: Parameters<typeof DataRegion<S.FindingDetail>>[0]['query'] }) {
@@ -138,17 +143,22 @@ function FindingView({ detail, query }: { detail: S.FindingDetail; query: Parame
   );
   useKeys((key) => {
     if (!access.can('triage_findings')) return false;
-    const action = (['acknowledge', 'resolve', 'reopen'] as FindingAction[]).find((a) => ACTIONS[a].key === key);
+    const action = (DETAIL_KEYS as readonly FindingAction[]).find((a) => ACTIONS[a].key === key);
     if (!action || !ACTIONS[action].from.includes(f.status)) return false;
     act(action);
     return true;
   });
   const busy = pending.has(f.finding_id);
+  const now = useNow();
+
+  const actions = availableActions(f.status);
+  // One primary (Lime) action: acknowledge while it is offered, otherwise resolve.
+  const primary = actions.includes('acknowledge') ? 'acknowledge' : 'resolve';
 
   return (
-    <article aria-labelledby="finding-title" className="space-y-4">
+    <article aria-labelledby="finding-title" className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <BackLink />
+        <BackLink to="/findings">Findings</BackLink>
         <span className="flex flex-wrap items-center gap-3">
           <FreshnessStamp at={query.dataUpdatedAt} />
           <span className="text-xs text-fg-subtle" data-testid="finding-revision">Revision {f.revision}</span>
@@ -158,40 +168,30 @@ function FindingView({ detail, query }: { detail: S.FindingDetail; query: Parame
         {() => null}
       </DataRegion>
 
-      <header className="space-y-2">
+      {/* The title block: the two values triage turns on, the title and one line of context. Every other property is in the side panel. */}
+      <header className="space-y-3">
         <div className="flex flex-wrap items-center gap-1.5">
           {synthetic ? <TestBadge /> : null}
           <SeverityBadge value={f.severity} />
           <StatusBadge value={f.status} />
-          <AnalysisBadge value={f.analysis_state} />
-          <ConfidenceBadge level={f.confidence.level} calibrated={f.confidence.calibrated} />
-          <ClassificationBadge value={f.classification} />
-          <PriorityBadge priority={f.priority} always />
           <DispositionBadge disposition={f.disposition} />
         </div>
-        <h1 id="finding-title" className="text-xl leading-snug font-semibold">
+        <h1 id="finding-title" className="text-2xl leading-tight font-semibold tracking-tight">
           <SafeText value={f.title} max={400} />
         </h1>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted">
-          <span>
-            {display.findingTypeLabel(f.type)} <span className="font-mono">({f.type})</span>
-          </span>
-          <span>Pack {display.packLabel(f.pack_id)}</span>
-          <span>
-            Observed {formatAbsolute(f.first_observed_at)} to {formatAbsolute(f.last_observed_at)}
-          </span>
-          <span className="font-mono">
-            <SafeText value={f.finding_id} max={80} />
-          </span>
-          {detail.incident_id ? <IncidentLink incidentId={detail.incident_id} label="Part of an incident: open it" /> : null}
-        </div>
-        {f.entities.slice(0, 3).map((e) => (
-          <ToolLinks
-            key={`${e.type}:${e.id}`}
-            lead={`${display.entityTypeLabel(e.type)} ${neutralize(e.id.length > 60 ? `${e.id.slice(0, 60)}…` : e.id, { singleLine: true })}, observed range:`}
-            context={{ entity_type: e.type, entity_id: e.id, from: f.first_observed_at, to: f.last_observed_at }}
-          />
-        ))}
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg-muted">
+          <span>{display.findingTypeLabel(f.type)}</span>
+          <span aria-hidden="true">·</span>
+          <span>{display.packLabel(f.pack_id)}</span>
+          <span aria-hidden="true">·</span>
+          <span>Last observed {formatRelative(f.last_observed_at, now)}</span>
+          {detail.incident_id ? (
+            <>
+              <span aria-hidden="true">·</span>
+              <IncidentLink incidentId={detail.incident_id} label="Part of an incident: open it" />
+            </>
+          ) : null}
+        </p>
       </header>
 
       {synthetic ? (
@@ -221,17 +221,30 @@ function FindingView({ detail, query }: { detail: S.FindingDetail; query: Parame
       ) : null}
 
       {access.can('triage_findings') ? (
-        <section aria-label="Status controls" className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2">
-          <span className="mr-1 text-sm text-fg-muted">
-            Status <strong className="text-fg">{statusLabel(f.status)}</strong> · acts on revision {f.revision}
+        <section aria-label="Status controls" className={cn(cardSurface, 'flex flex-wrap items-center gap-2 px-5 py-3')}>
+          <span className="mr-2 text-sm text-fg-muted">
+            Status <strong className="font-medium text-fg">{statusLabel(f.status)}</strong>
+            <span className="text-fg-subtle"> · acts on revision {f.revision}</span>
           </span>
-          {availableActions(f.status).map((a) => (
-            <Button key={a} size="sm" variant={ACTIONS[a].confirm ? 'destructive' : a === 'acknowledge' || a === 'resolve' ? 'default' : 'outline'} disabled={busy} onClick={() => act(a)}>
-              {ACTIONS[a].label}
-              {ACTIONS[a].key && ['a', 'r', 'u'].includes(ACTIONS[a].key ?? '') ? <kbd className="ml-1 text-[0.7rem] opacity-75">{ACTIONS[a].key}</kbd> : null}
-            </Button>
-          ))}
-          {busy ? <span className="text-xs text-fg-muted" role="status">Saving…</span> : null}
+          {/* Each keyed action shows its key, and those come first; closing actions sit apart, on the right. */}
+          {actions
+            .filter((a) => !ACTIONS[a].confirm)
+            .sort((a, b) => Number(!detailKey(a)) - Number(!detailKey(b)))
+            .map((a) => (
+              <ActionButton key={a} action={a} variant={a === primary ? 'default' : 'secondary'} disabled={busy} onClick={() => act(a)} />
+            ))}
+          <span className="flex flex-wrap items-center gap-2 sm:ml-auto">
+            {busy ? (
+              <span className="text-xs text-fg-muted" role="status">
+                Saving…
+              </span>
+            ) : null}
+            {actions
+              .filter((a) => ACTIONS[a].confirm)
+              .map((a) => (
+                <ActionButton key={a} action={a} variant="ghost" disabled={busy} onClick={() => act(a)} />
+              ))}
+          </span>
         </section>
       ) : (
         <p className="text-xs text-fg-muted">You can view this finding but not change its status.</p>
@@ -239,51 +252,83 @@ function FindingView({ detail, query }: { detail: S.FindingDetail; query: Parame
 
       <DispositionPanel finding={f} canOperate={access.can('triage_findings')} showInvestigationLink={access.has('investigations')} />
 
-      {
-        <ExternalAssertions
-          finding={f}
-          assertions={detail.external_assertions}
-          actions={
-            access.can('triage_findings')
-              ? availableActions(f.status)
-                  .filter((a) => a === 'resolve' || a === 'acknowledge')
-                  .map((a) => (
-                    <Button key={a} size="sm" variant="outline" disabled={busy} onClick={() => act(a)} data-testid={`external-confirm-${a}`}>
-                      {a === 'resolve' ? 'Resolve (confirm the report)' : 'Acknowledge (keep it open)'}
-                    </Button>
-                  ))
-              : null
-          }
-        />
-      }
+      <ExternalAssertions
+        finding={f}
+        assertions={detail.external_assertions}
+        actions={
+          access.can('triage_findings')
+            ? actions
+                .filter((a) => a === 'resolve' || a === 'acknowledge')
+                .map((a) => (
+                  <Button key={a} variant="secondary" disabled={busy} onClick={() => act(a)} data-testid={`external-confirm-${a}`}>
+                    {a === 'resolve' ? 'Resolve (confirm the report)' : 'Acknowledge (keep it open)'}
+                  </Button>
+                ))
+            : null
+        }
+      />
 
-      <div className="grid gap-4 xl:grid-cols-3">
+      <div className="grid items-start gap-6 xl:grid-cols-3">
+        {/* The finding itself: what it says, what backs it, what to do. History is folded away below. */}
         <div className="min-w-0 space-y-4 xl:col-span-2">
           <Card>
-            <CardHeader>
-              <CardTitle>Summary</CardTitle>
-            </CardHeader>
-            <CardContent>
+            <CardHead icon={FileText} title="Summary" />
+            <CardContent className="pt-2">
               <LongText value={f.summary} label="Summary" />
             </CardContent>
           </Card>
-          <EngineNotes notes={detail.notes} />
           <FactsAndHypotheses finding={f} />
           <Recommended finding={f} />
           <EvidenceSection finding={f} />
-          <Timeline finding={f} />
+          <Card className="divide-y divide-divider overflow-hidden" aria-label="History">
+            <Timeline finding={f} />
+            <Revisions finding={f} />
+            <EngineNotes notes={detail.notes} />
+          </Card>
         </div>
-        <div className="min-w-0 space-y-4">
-          <SeverityConfidence finding={f} origin={detail.origin} />
-          {access.has('investigations') ? <FindingInvestigations detail={detail} /> : null}
-          <CaseMemory finding={f} />
-          <RelatedEntities finding={f} />
-          <ExternalLinks finding={f} />
-          <Deliveries finding={f} />
-          <FeedbackSection finding={f} />
-        </div>
+        {/* The side panel: every property in one list, then the finding's context, each part folded to a one-line summary. */}
+        <aside aria-label="Details" className="min-w-0 space-y-4">
+          <Card className="overflow-hidden">
+            <CardHead icon={SlidersHorizontal} title="Properties" />
+            <CardContent className="pt-2">
+              <Properties
+                className="grid-cols-[minmax(6.5rem,auto)_1fr] gap-y-2.5"
+                items={[
+                  ['Status', <StatusBadge key="s" value={f.status} />],
+                  ['Severity', <SeverityBadge key="s" value={f.severity} />],
+                  ['Confidence', <ConfidenceBadge key="c" level={f.confidence.level} calibrated={f.confidence.calibrated} />],
+                  ['Analysis', <AnalysisBadge key="a" value={f.analysis_state} />],
+                  ['Classification', <ClassificationBadge key="c" value={f.classification} />],
+                  ['Priority', <PriorityBadge key="p" priority={f.priority} always />],
+                  ['Likely benign', f.disposition ? <DispositionBadge key="d" disposition={f.disposition} /> : <span key="d" className="text-fg-muted">Not marked</span>],
+                  [
+                    'Type',
+                    <span key="t">
+                      {display.findingTypeLabel(f.type)}
+                      <span className="block font-mono text-xs break-all text-fg-muted">{f.type}</span>
+                    </span>,
+                  ],
+                  ['Pack', display.packLabel(f.pack_id)],
+                  ['First observed', formatAbsolute(f.first_observed_at)],
+                  ['Last observed', formatAbsolute(f.last_observed_at)],
+                  ['Finding ID', <SafeText key="i" value={f.finding_id} mono max={80} />],
+                ]}
+              />
+            </CardContent>
+            <div className="border-t border-divider">
+              <SeverityConfidence finding={f} origin={detail.origin} />
+            </div>
+          </Card>
+          <Card className="divide-y divide-divider overflow-hidden">
+            {access.has('investigations') ? <FindingInvestigations detail={detail} /> : null}
+            <CaseMemory finding={f} />
+            <RelatedEntities finding={f} />
+            <ExternalIncidents finding={f} />
+            <Deliveries finding={f} />
+            <FeedbackSection finding={f} />
+          </Card>
+        </aside>
       </div>
-      <Revisions finding={f} />
       {conflictDialog}
       <ConfirmActionDialog
         pending={confirm}
@@ -294,6 +339,26 @@ function FindingView({ detail, query }: { detail: S.FindingDetail; query: Parame
         }}
       />
     </article>
+  );
+}
+
+/** Actions with a key on this page; false positive and suppress are keyed in the inbox only. */
+const DETAIL_KEYS = ['acknowledge', 'resolve', 'reopen'] as const;
+
+/** The key an action answers to on this page, if any. */
+function detailKey(action: FindingAction): string | undefined {
+  return (DETAIL_KEYS as readonly FindingAction[]).includes(action) ? ACTIONS[action].key : undefined;
+}
+
+/** A status action with its key cap ("Acknowledge  A"); the key is also announced as a shortcut. */
+function ActionButton({ action, variant, disabled, onClick }: { action: FindingAction; variant: 'default' | 'secondary' | 'ghost'; disabled: boolean; onClick: () => void }) {
+  const a = ACTIONS[action];
+  const key = detailKey(action);
+  return (
+    <Button variant={variant} disabled={disabled} onClick={onClick} aria-keyshortcuts={key} className={cn(variant === 'ghost' && 'text-fg-muted')}>
+      {a.label}
+      {key ? <Kbd aria-hidden="true" className={cn('uppercase', variant === 'default' && 'border-cta-fg/20 bg-cta-fg/10 text-cta-fg')}>{key}</Kbd> : null}
+    </Button>
   );
 }
 
@@ -322,12 +387,7 @@ function FactsAndHypotheses({ finding: f }: { finding: S.Finding }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card aria-labelledby="facts-h">
-        <CardHeader>
-          <CardTitle as="h2" id="facts-h" className="flex items-center gap-1.5">
-            <ClipboardCheck aria-hidden="true" className="size-4" /> Facts
-          </CardTitle>
-          <span className="text-xs text-fg-muted">Observed, each backed by evidence</span>
-        </CardHeader>
+        <CardHead as="h2" id="facts-h" icon={ClipboardCheck} title="Facts" description="Observed, each backed by evidence" />
         <CardContent>
           {f.facts.length === 0 ? (
             <p className="text-sm text-fg-muted">No facts recorded.</p>
@@ -346,12 +406,7 @@ function FactsAndHypotheses({ finding: f }: { finding: S.Finding }) {
         </CardContent>
       </Card>
       <Card aria-labelledby="hyp-h" className="border-dashed border-border-strong">
-        <CardHeader>
-          <CardTitle as="h2" id="hyp-h" className="flex items-center gap-1.5">
-            <Lightbulb aria-hidden="true" className="size-4" /> Hypotheses
-          </CardTitle>
-          <span className="text-xs text-fg-muted">Possible explanations, not established facts</span>
-        </CardHeader>
+        <CardHead as="h2" id="hyp-h" icon={Lightbulb} title="Hypotheses" description="Possible explanations, not established facts" />
         <CardContent>
           {f.hypotheses.length === 0 ? (
             <p className="text-sm text-fg-muted">No hypotheses recorded.</p>
@@ -383,12 +438,7 @@ function Recommended({ finding: f }: { finding: S.Finding }) {
   if (f.recommended_actions.length === 0) return null;
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-1.5">
-          <ListChecks aria-hidden="true" className="size-4" /> Recommended actions
-        </CardTitle>
-        <span className="text-xs text-fg-muted">Suggestions only; nothing is executed automatically</span>
-      </CardHeader>
+      <CardHead icon={ListChecks} title="Recommended actions" description="Suggestions only; nothing is executed automatically" />
       <CardContent>
         <ul className="list-disc space-y-1 pl-5 text-sm">
           {f.recommended_actions.map((a, i) => (
@@ -412,12 +462,7 @@ function EvidenceSection({ finding: f }: { finding: S.Finding }) {
   }, [f]);
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-1.5">
-          <FileSearch aria-hidden="true" className="size-4" /> Evidence
-        </CardTitle>
-        <span className="text-xs text-fg-muted">{f.evidence_refs.length} referenced</span>
-      </CardHeader>
+      <CardHead icon={FileSearch} title="Evidence" description={<>{f.evidence_refs.length} referenced</>} />
       <CardContent>
         <DataRegion
           query={q}
@@ -477,7 +522,7 @@ function ChangeList({ changes, kind }: { changes: S.RationaleChange[]; kind: 'se
   return (
     <ol className="space-y-1 text-xs">
       {changes.map((c) => (
-        <li key={c.revision} className="rounded border border-border px-2 py-1">
+        <li key={c.revision} className="rounded-md border border-border px-2 py-1">
           <span className="font-medium">
             {kind === 'severity' ? `${severityLabel(levelText(c.from))} → ${severityLabel(levelText(c.to))}` : `${humanize(levelText(c.from))} → ${humanize(levelText(c.to))}`}
           </span>{' '}
@@ -493,19 +538,21 @@ function ChangeList({ changes, kind }: { changes: S.RationaleChange[]; kind: 'se
 
 function SeverityConfidence({ finding: f, origin }: { finding: S.Finding; origin: S.FindingOrigin | null | undefined }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Severity and confidence</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm" data-testid="origin">
+    <AccordionItem
+      storageKey="sfd.finding.origin"
+      title="How severity and confidence were set"
+      icon={Gauge}
+      data-testid="origin"
+    >
+      <div className="space-y-3 text-sm">
         <p className="text-xs text-fg-muted">Independent values: severity is impact or urgency; confidence is how strongly the evidence supports the finding.</p>
         <section aria-label="Severity">
           <div className="flex items-center gap-2">
-            <span className="w-24 text-fg-muted">Severity</span>
+            <span className="w-20 text-fg-muted">Severity</span>
             <SeverityBadge value={f.severity} />
           </div>
           {origin ? (
-            <div className="mt-1 space-y-1 pl-26">
+            <div className="mt-1 space-y-1 pl-22">
               <p className="text-xs text-fg-muted">
                 Initially {origin.initial_severity ? severityLabel(origin.initial_severity) : 'not recorded'}, set by <SafeText value={actorLabel(origin.created_by)} max={80} /> at {formatAbsolute(origin.created_at)}
                 {origin.last_rule ? (
@@ -518,15 +565,15 @@ function SeverityConfidence({ finding: f, origin }: { finding: S.Finding; origin
               <ChangeList changes={origin.severity_changes} kind="severity" />
             </div>
           ) : (
-            <p className="mt-1 pl-26 text-xs text-fg-muted">This server does not report how the severity was set.</p>
+            <p className="mt-1 pl-22 text-xs text-fg-muted">This server does not report how the severity was set.</p>
           )}
         </section>
         <section aria-label="Confidence">
           <div className="flex items-center gap-2">
-            <span className="w-24 text-fg-muted">Confidence</span>
+            <span className="w-20 text-fg-muted">Confidence</span>
             <ConfidenceBadge level={f.confidence.level} calibrated={f.confidence.calibrated} />
           </div>
-          <div className="mt-1 space-y-1 pl-26">
+          <div className="mt-1 space-y-1 pl-22">
             {origin ? (
               <>
                 <p className="text-xs text-fg-muted">Initially {origin.initial_confidence ? levelText(origin.initial_confidence) : 'not recorded'}.</p>
@@ -540,7 +587,7 @@ function SeverityConfidence({ finding: f, origin }: { finding: S.Finding; origin
         </section>
         {origin && origin.limitations.length ? (
           <section aria-label="Limitations of this rationale" className="rounded-md border border-dashed border-border-strong px-2.5 py-2">
-            <h3 className="text-xs font-semibold text-fg-muted">What cannot be reconstructed</h3>
+            <SectionLabel as="h3">What cannot be reconstructed</SectionLabel>
             <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs">
               {origin.limitations.map((l, i) => (
                 <li key={i}>
@@ -550,8 +597,8 @@ function SeverityConfidence({ finding: f, origin }: { finding: S.Finding; origin
             </ul>
           </section>
         ) : null}
-      </CardContent>
-    </Card>
+      </div>
+    </AccordionItem>
   );
 }
 
@@ -560,24 +607,25 @@ function EngineNotes({ notes }: { notes: S.FindingDetail['notes'] }) {
   const pending = notes.pending_observations;
   if (notes.messages.length === 0 && !pending) return null;
   return (
-    <Card data-testid="engine-notes">
-      <CardHeader>
-        <CardTitle>Engine notes</CardTitle>
-        <span className="text-xs text-fg-muted">What the engine coalesced, capped or held for this finding</span>
-      </CardHeader>
-      <CardContent>
-        <ul className="list-disc space-y-0.5 pl-5 text-sm">
-          {notes.messages.map((m, i) => (
-            <li key={i}>
-              <SafeText value={m} max={1000} />
-            </li>
-          ))}
-          {pending && !notes.messages.some((m) => /held|pending/i.test(m)) ? (
-            <li>{pending} observation{pending === 1 ? ' is' : 's are'} held for the current 5-minute bucket and not yet applied.</li>
-          ) : null}
-        </ul>
-      </CardContent>
-    </Card>
+    <AccordionItem
+      storageKey="sfd.finding.engine-notes"
+      title="Engine notes"
+      icon={Cpu}
+      summary={`${String(notes.messages.length + (pending ? 1 : 0))} note${notes.messages.length + (pending ? 1 : 0) === 1 ? '' : 's'}`}
+      data-testid="engine-notes"
+    >
+      <p className="mb-2 text-xs text-fg-muted">What the engine coalesced, capped or held for this finding.</p>
+      <ul className="list-disc space-y-0.5 pl-5 text-sm">
+        {notes.messages.map((m, i) => (
+          <li key={i}>
+            <SafeText value={m} max={1000} />
+          </li>
+        ))}
+        {pending && !notes.messages.some((m) => /held|pending/i.test(m)) ? (
+          <li>{pending} observation{pending === 1 ? ' is' : 's are'} held for the current 5-minute bucket and not yet applied.</li>
+        ) : null}
+      </ul>
+    </AccordionItem>
   );
 }
 
@@ -585,11 +633,8 @@ function RelatedEntities({ finding: f }: { finding: S.Finding }) {
   const display = useDisplay();
   const q = useQuery(findingEntities(f.finding_id));
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Related entities</CardTitle>
-      </CardHeader>
-      <CardContent>
+    <AccordionItem storageKey="sfd.finding.entities" title="Related entities" icon={Boxes} summary={String(f.entities.length)}>
+      <div className="space-y-3">
         <DataRegion
           query={q}
           label="Related entities"
@@ -625,21 +670,23 @@ function RelatedEntities({ finding: f }: { finding: S.Finding }) {
             </ul>
           )}
         </DataRegion>
-      </CardContent>
-    </Card>
+        {/* Look-ups in the operator's other tools, for the first entities over the observed range. */}
+        {f.entities.slice(0, 3).map((e) => (
+          <ToolLinks
+            key={`${e.type}:${e.id}`}
+            lead={`${display.entityTypeLabel(e.type)} ${neutralize(e.id.length > 60 ? `${e.id.slice(0, 60)}…` : e.id, { singleLine: true })}, observed range:`}
+            context={{ entity_type: e.type, entity_id: e.id, from: f.first_observed_at, to: f.last_observed_at }}
+          />
+        ))}
+      </div>
+    </AccordionItem>
   );
 }
 
-function ExternalLinks({ finding: f }: { finding: S.Finding }) {
+function ExternalIncidents({ finding: f }: { finding: S.Finding }) {
   if (f.external_refs.length === 0) return null;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-1.5">
-          <ExternalLink aria-hidden="true" className="size-4" /> External incidents
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
+    <AccordionItem storageKey="sfd.finding.external" title="External incidents" icon={ExternalLink} summary={String(f.external_refs.length)}>
         <ul className="space-y-2 text-sm">
           {f.external_refs.map((r) => (
             <li key={`${r.sink_id}:${r.external_id}`} className="min-w-0">
@@ -654,8 +701,7 @@ function ExternalLinks({ finding: f }: { finding: S.Finding }) {
             </li>
           ))}
         </ul>
-      </CardContent>
-    </Card>
+    </AccordionItem>
   );
 }
 
@@ -682,12 +728,17 @@ function Deliveries({ finding: f }: { finding: S.Finding }) {
     onError: (e) => toast({ tone: 'danger', title: 'Retry failed', detail: describeError(e).message }),
     onSettled: () => void client.invalidateQueries({ queryKey: qk.findings.detail(f.finding_id) }),
   });
+  const items = q.data?.items ?? [];
+  const failed = items.filter((x) => x.state === 'dead').length;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Deliveries</CardTitle>
-      </CardHeader>
-      <CardContent>
+    // Opens by itself when a delivery has failed, so the retry is in view.
+    <AccordionItem
+      storageKey="sfd.finding.deliveries"
+      title="Deliveries"
+      icon={Send}
+      defaultOpen={failed > 0}
+      summary={q.data ? (failed ? <HealthBadge value="failed" label={`${String(failed)} failed`} /> : String(items.length)) : null}
+    >
         <DataRegion
           query={q}
           label="Delivery history"
@@ -707,7 +758,7 @@ function Deliveries({ finding: f }: { finding: S.Finding }) {
                     </h3>
                     <ul className="space-y-1.5">
                       {list.map((x) => (
-                        <li key={x.event_id} className="rounded border border-border px-2 py-1.5 text-xs">
+                        <li key={x.event_id} className="rounded-md border border-border px-2 py-1.5 text-xs">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <HealthBadge value={deliveryTone(x.state)} label={humanize(x.state)} />
                             <span>
@@ -725,8 +776,7 @@ function Deliveries({ finding: f }: { finding: S.Finding }) {
                           </p>
                           {x.state === 'dead' && access.can('retry_deliveries') ? (
                             <Button
-                              size="sm"
-                              variant="outline"
+                              variant="secondary"
                               className="mt-1"
                               disabled={retry.isPending}
                               onClick={() => retry.mutate({ id: x.event_id, key: newIdempotencyKey() })}
@@ -743,8 +793,7 @@ function Deliveries({ finding: f }: { finding: S.Finding }) {
             );
           }}
         </DataRegion>
-      </CardContent>
-    </Card>
+    </AccordionItem>
   );
 }
 
@@ -783,13 +832,8 @@ function FeedbackSection({ finding: f }: { finding: S.Finding }) {
   });
   const noteBytes = new TextEncoder().encode(note).length;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-1.5">
-          <MessageSquare aria-hidden="true" className="size-4" /> Feedback
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <AccordionItem storageKey="sfd.finding.feedback" title="Feedback" icon={MessageSquare} summary={q.data ? String(q.data.items.length) : null}>
+      <div className="space-y-3">
         {access.can('triage_findings') ? (
           <form
             onSubmit={(e) => {
@@ -802,7 +846,7 @@ function FeedbackSection({ finding: f }: { finding: S.Finding }) {
               <legend className="mb-1 text-xs font-medium text-fg-muted">Verdict</legend>
               <div className="grid grid-cols-2 gap-1.5">
                 {VERDICTS.map((v) => (
-                  <label key={v.value} className="flex cursor-pointer items-start gap-1.5 rounded border border-border px-2 py-1.5 text-sm has-[:checked]:border-primary has-[:checked]:bg-selection">
+                  <label key={v.value} className="flex cursor-pointer items-start gap-1.5 rounded-md border border-border px-2 py-1.5 text-sm has-[:checked]:border-primary has-[:checked]:bg-selection">
                     <input type="radio" name="verdict" value={v.value} checked={verdict === v.value} onChange={() => setVerdict(v.value)} className="mt-0.5 accent-[var(--primary)]" />
                     <span>
                       {v.label}
@@ -819,7 +863,7 @@ function FeedbackSection({ finding: f }: { finding: S.Finding }) {
                 {noteBytes}/4000 bytes. Stored as plain text.
               </span>
             </div>
-            <Button type="submit" size="sm" disabled={!verdict || submit.isPending || noteBytes > 4000}>
+            <Button type="submit" disabled={!verdict || submit.isPending || noteBytes > 4000}>
               {submit.isPending ? 'Recording…' : `Record feedback on revision ${String(f.revision)}`}
             </Button>
           </form>
@@ -828,7 +872,7 @@ function FeedbackSection({ finding: f }: { finding: S.Finding }) {
           {(d) => (
             <ul className="space-y-1.5 text-sm">
               {d.items.map((fb) => (
-                <li key={fb.feedback_id} className="rounded border border-border px-2 py-1.5">
+                <li key={fb.feedback_id} className="rounded-md border border-border px-2 py-1.5">
                   <span className="font-medium">{VERDICTS.find((v) => v.value === fb.verdict)?.label ?? humanize(fb.verdict)}</span>{' '}
                   <span className="text-xs text-fg-muted">
                     by <SafeText value={fb.actor} mono max={60} /> on revision {fb.revision}, {formatAbsolute(fb.recorded_at)}
@@ -839,8 +883,8 @@ function FeedbackSection({ finding: f }: { finding: S.Finding }) {
             </ul>
           )}
         </DataRegion>
-      </CardContent>
-    </Card>
+      </div>
+    </AccordionItem>
   );
 }
 
@@ -885,13 +929,7 @@ export function changeLabel(c: S.FindingRevision['change']): string {
 function Revisions({ finding: f }: { finding: S.Finding }) {
   const q = useQuery(findingRevisions(f.finding_id));
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-1.5">
-          <ScrollText aria-hidden="true" className="size-4" /> Revision history
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
+    <AccordionItem storageKey="sfd.finding.revisions" title="Revision history" icon={History} summary={q.data ? `${String(q.data.items.length)} revision${q.data.items.length === 1 ? '' : 's'}` : null}>
         <DataRegion query={q} label="Revision history" hideFreshness isEmpty={(d) => d.items.length === 0} empty={<p className="text-sm text-fg-muted">No revisions recorded.</p>}>
           {(d) => (
             <Table>
@@ -922,8 +960,7 @@ function Revisions({ finding: f }: { finding: S.Finding }) {
             </Table>
           )}
         </DataRegion>
-      </CardContent>
-    </Card>
+    </AccordionItem>
   );
 }
 
@@ -957,12 +994,7 @@ function Timeline({ finding: f }: { finding: S.Finding }) {
     return out.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   }, [f, obs.data, revs.data]);
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Timeline</CardTitle>
-        <span className="text-xs text-fg-muted">Observations and revisions, oldest first</span>
-      </CardHeader>
-      <CardContent>
+    <AccordionItem storageKey="sfd.finding.timeline" title="Timeline" icon={ScrollText} summary={`${String(items.length)} events, oldest first`}>
         {obs.isError ? <p className="mb-2 text-xs text-warn-fg">Observations could not be loaded; the timeline is partial.</p> : null}
         <ol className="relative space-y-2 border-l border-border pl-4">
           {items.map((it) => (
@@ -976,8 +1008,7 @@ function Timeline({ finding: f }: { finding: S.Finding }) {
             </li>
           ))}
         </ol>
-      </CardContent>
-    </Card>
+    </AccordionItem>
   );
 }
 
@@ -1005,16 +1036,15 @@ function FindingInvestigations({ detail }: { detail: S.FindingDetail }) {
     onSettled: () => void client.invalidateQueries({ queryKey: qk.findings.detail(detail.finding.finding_id) }),
   });
   return (
-    <Card data-testid="finding-investigations">
-      <CardHeader>
-        <CardTitle>Investigations</CardTitle>
-        {access.can('start_investigations') ? (
-          <Button size="sm" variant="outline" onClick={() => start.mutate()} disabled={start.isPending}>
-            Start an investigation
-          </Button>
-        ) : null}
-      </CardHeader>
-      <CardContent className="space-y-2">
+    <AccordionItem
+      storageKey="sfd.finding.investigations"
+      title="Investigations"
+      icon={Telescope}
+      defaultOpen
+      summary={String(detail.investigations.length)}
+      data-testid="finding-investigations"
+    >
+      <div className="space-y-2">
         {detail.analysis_explanation ? (
           <p className="text-sm">
             <SafeText value={detail.analysis_explanation.message} max={1000} />
@@ -1036,8 +1066,13 @@ function FindingInvestigations({ detail }: { detail: S.FindingDetail }) {
             ))}
           </ul>
         )}
-      </CardContent>
-    </Card>
+        {access.can('start_investigations') ? (
+          <Button variant="secondary" onClick={() => start.mutate()} disabled={start.isPending}>
+            Start an investigation
+          </Button>
+        ) : null}
+      </div>
+    </AccordionItem>
   );
 }
 
@@ -1045,12 +1080,9 @@ function CaseMemory({ finding: f }: { finding: S.Finding }) {
   const q = useQuery({ ...caseRecord(f.finding_id), retry: false });
   const missing = q.error instanceof ApiError && q.error.kind === 'not_found';
   return (
-    <Card data-testid="finding-case">
-      <CardHeader>
-        <CardTitle>Case memory</CardTitle>
-        <span className="text-xs text-fg-muted">What later investigations of similar findings are shown</span>
-      </CardHeader>
-      <CardContent className="space-y-1.5 text-sm">
+    <AccordionItem storageKey="sfd.finding.case" title="Case memory" icon={Archive} defaultOpen data-testid="finding-case">
+      <div className="space-y-1.5 text-sm">
+        <p className="text-xs text-fg-muted">What later investigations of similar findings are shown.</p>
         {q.isPending ? (
           <Skeleton className="h-4 w-2/3" />
         ) : q.data ? (
@@ -1070,7 +1102,7 @@ function CaseMemory({ finding: f }: { finding: S.Finding }) {
         ) : (
           <ErrorPanel error={q.error} what="the case" onRetry={() => void q.refetch()} />
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </AccordionItem>
   );
 }

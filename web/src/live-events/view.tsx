@@ -1,19 +1,21 @@
 /** The live events view: a bounded, virtualised, sampled window onto incoming telemetry. */
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { Activity, ArrowDownToLine, BookOpen, Copy, Pause, Play, TriangleAlert } from 'lucide-react';
+import { ArrowDownToLine, BookOpen, CircleCheck, Copy, Info, Loader, Pause, Play, Radio, RefreshCw, TriangleAlert, Unplug, X, type LucideIcon } from 'lucide-react';
 import * as React from 'react';
 import { ClassificationBadge } from '@/components/indicators';
 import { LongText, SafeText } from '@/components/safe-text';
 import { Alert } from '@/components/ui/alert';
+import { badgeVariants, type Tone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input, Label } from '@/components/ui/input';
+import { CardHead, cardSurface } from '@/components/ui/card';
+import { ToolbarSearch } from '@/components/ui/toolbar';
 import { ExternalLinks, useExternalLinks, type LinkContext } from '@/features/external-links';
 import { cn } from '@/lib/utils';
 import { rowText, type LiveRow } from './rows';
 import { LiveTail, type TailFilters, type TailOptions, type TailSnapshot } from './tail';
 
-const ROW_HEIGHT = 28;
-const HEADER_HEIGHT = 28;
+const ROW_HEIGHT = 32;
+const HEADER_HEIGHT = 36;
 const QUICK_FILTER_MAX = 100;
 
 function fmtSize(bytes: number): string {
@@ -188,7 +190,7 @@ export function LiveEventsView({ filters, options, compact }: { filters: TailFil
   return (
     <section
       aria-label="Live events"
-      className="space-y-2"
+      className="space-y-3"
       data-testid="live-events"
       data-state={snap.state}
       data-rows={snap.rows}
@@ -199,52 +201,7 @@ export function LiveEventsView({ filters, options, compact }: { filters: TailFil
       data-requested-rate={snap.requestedRate}
       data-following={following ? 'true' : 'false'}
     >
-      <p className="text-xs text-fg-muted">
-        A live, sampled view for checking that data arrives and is mapped correctly. It is not a search tool, not complete and not evidence
-        {toolLinks.length ? ': for the complete data use your own tools (links below).' : ': use your own log tools for that.'} Opening and closing this view is recorded in the audit log.
-      </p>
-      <ExternalLinks lead="The same source and the last 15 minutes in your tools:" context={linkContext} />
-      <div className="flex flex-wrap items-center gap-2">
-        {streaming ? (
-          <Button size="sm" variant="outline" onClick={() => tail.pause()} data-testid="tail-pause">
-            <Pause aria-hidden="true" /> Pause stream
-          </Button>
-        ) : (
-          <Button size="sm" onClick={() => tail.resume()} disabled={snap.state === 'unavailable' || snap.state === 'unauthorized'} data-testid="tail-resume">
-            <Play aria-hidden="true" /> Resume stream
-          </Button>
-        )}
-        <Button
-          size="sm"
-          variant={following ? 'secondary' : 'outline'}
-          aria-pressed={following}
-          onClick={() => {
-            setReadingLost(false);
-            anchor.current = null;
-            setFollowing(true);
-          }}
-          data-testid="tail-follow"
-        >
-          <ArrowDownToLine aria-hidden="true" /> {following ? 'Following newest' : newSincePause ? `${fmtInt(newSincePause)} new: jump to newest` : 'Follow newest'}
-        </Button>
-        {paused && snap.rows > 0 ? (
-          <Button size="sm" variant={readMode ? 'secondary' : 'outline'} aria-pressed={readMode} onClick={() => setReadMode((v) => !v)} data-testid="tail-read">
-            <BookOpen aria-hidden="true" /> {readMode ? 'Back to the live list' : `Read all ${fmtInt(snap.rows)} paused rows`}
-          </Button>
-        ) : null}
-        <div className="flex items-center gap-1.5">
-          <Label htmlFor="tail-quick">Filter shown rows</Label>
-          <Input id="tail-quick" value={quick} maxLength={QUICK_FILTER_MAX} onChange={(e) => setQuick(e.target.value.slice(0, QUICK_FILTER_MAX))} className="w-48" placeholder="Within the buffer" />
-        </div>
-        <span className="ml-auto text-xs text-fg-muted" data-testid="tail-status">
-          <Activity aria-hidden="true" className="mr-1 inline size-3.5" />
-          {snap.state === 'streaming' ? 'Streaming' : snap.state === 'paused' ? 'Paused' : snap.state === 'hidden' ? 'Stopped (tab in background)' : snap.state === 'reconnecting' ? 'Reconnecting' : snap.state === 'connecting' ? 'Connecting' : 'Not streaming'}
-          {' · '}
-          {fmtInt(snap.rows)} rows in view (at most {fmtInt(tail.ring.capacity)}), {fmtInt(snap.scrolledOut)} scrolled out · requested {fmtInt(snap.requestedRate)}/s
-        </span>
-      </div>
-      <LiveSummary snap={snap} capacity={tail.ring.capacity} />
-      <div role="status" aria-live="polite" className="space-y-1.5">
+      <div role="status" aria-live="polite" className="space-y-2 empty:hidden">
         {snap.reason ? (
           <Alert tone={snap.state === 'paused' && /automatically/.test(snap.reason) ? 'danger' : 'neutral'} data-testid="tail-reason">
             <TriangleAlert aria-hidden="true" />
@@ -258,120 +215,237 @@ export function LiveEventsView({ filters, options, compact }: { filters: TailFil
           </Alert>
         ) : null}
       </div>
-      {readingLost && !following ? (
-        <p className="text-xs text-warn-fg" data-testid="tail-reading-lost">
-          The rows you were reading scrolled out of the buffer (it keeps at most {fmtInt(tail.ring.capacity)} rows); you are now at the oldest row kept.
-        </p>
-      ) : null}
-      {sampling ? (
-        <p className="rounded-md border border-warn-border bg-warn-bg px-3 py-1.5 text-sm text-warn-fg" data-testid="tail-sampling">
-          {sampling}
-          {snap.serverStatus?.samplingRatio !== null && snap.serverStatus?.samplingRatio !== undefined ? ` The server is sending ${(snap.serverStatus.samplingRatio * 100).toFixed(1)} % of matching events.` : ''}
-        </p>
-      ) : (
-        <p className="text-xs text-fg-muted" data-testid="tail-sampling">
-          {!snap.serverStatus
-            ? 'Waiting for the server’s first status report (one interval after opening).'
-            : snap.serverStatus.arrivalRate === null
-              ? 'Arrival rate: measuring. All events so far are shown.'
-              : `About ${rateText(snap.serverStatus.arrivalRate)} matching events per second arriving${filtered && snap.serverStatus.totalRate !== null ? ` (${rateText(snap.serverStatus.totalRate)} per second in total at these sources)` : ''}; all shown so far.`}
-        </p>
-      )}
-      {readMode && paused ? (
-        <ReadList tail={tail} onClose={() => setReadMode(false)} onSelect={setExpanded} />
-      ) : (
-        <div
-          ref={scrollRef}
-          onScroll={onScroll}
-          // A scrollable region must be keyboard focusable so it can be scrolled without a mouse.
-          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-          tabIndex={0}
-          role="region"
-          aria-label="Incoming events, newest last"
-          className={cn('relative overflow-auto rounded-md border border-border bg-surface font-mono text-xs', compact ? 'h-80' : 'h-[calc(100vh-24rem)] min-h-80')}
-          data-testid="tail-scroll"
-        >
-          <div aria-hidden="true" className="sticky top-0 z-10 flex h-7 items-center gap-2 border-b border-border bg-surface-2 px-2 font-sans text-xs font-medium text-fg-muted">
-            <span className="w-44 shrink-0">Event time</span>
-            <span className="w-28 shrink-0">Source</span>
-            <span className="w-36 shrink-0">Kind</span>
-            <span className="w-20 shrink-0">Timeliness</span>
-            <span className="w-24 shrink-0">Classification</span>
-            <span className="flex-1">Attributes (bounded preview)</span>
-          </div>
-          <div style={{ height: virtualizer.getTotalSize() }} className="relative w-full">
-            {virtualizer.getVirtualItems().map((vi) => {
-              const r = rowAt(vi.index);
-              if (!r) return null;
-              return (
-                <button
-                  type="button"
-                  key={r.seq}
-                  data-row=""
-                  onClick={() => setExpanded(r)}
-                  className={cn(
-                    'absolute left-0 flex w-full items-center gap-2 border-b border-border px-2 text-left hover:bg-surface-2 focus-visible:bg-selection',
-                    expanded?.seq === r.seq && 'bg-selection',
-                    !reduceMotion && snap.displayRate < 5 && 'transition-colors',
-                  )}
-                  style={{ top: vi.start - HEADER_HEIGHT, height: ROW_HEIGHT }}
-                  title="Show this event"
-                >
-                  <span className="w-44 shrink-0 truncate text-fg-muted">{r.eventTime}</span>
-                  <span className="w-28 shrink-0 truncate">
-                    <SafeText value={r.source} expandable={false} max={60} />
-                  </span>
-                  <span className="w-36 shrink-0 truncate">
-                    <SafeText value={r.kind} expandable={false} max={60} />
-                  </span>
-                  <span className="w-20 shrink-0 truncate text-fg-muted">{r.timeliness || '—'}</span>
-                  <span className="w-24 shrink-0 truncate">{r.classification}</span>
-                  <span className="min-w-0 flex-1 truncate">
-                    <SafeText value={r.preview} expandable={false} max={400} />
-                    {r.truncated ? <span className="ml-1 text-fg-subtle">[truncated{r.originalSize ? `, ${fmtSize(r.originalSize)}` : ''}]</span> : null}
-                    {r.loopGuard ? <span className="ml-1 text-fg-subtle">[loop-guarded]</span> : null}
-                  </span>
-                </button>
-              );
-            })}
+      <LiveSummary snap={snap} capacity={tail.ring.capacity} />
+
+      {/* One card, like a log explorer: the stream's state and controls in its header bar, the rows beneath. */}
+      <div className={cn(cardSurface, 'overflow-hidden')}>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-divider px-3 py-2.5">
+          <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted" data-testid="tail-status">
+            <StreamState state={snap.state} />
+            <span className="tabular-nums">
+              {' · '}
+              {fmtInt(snap.rows)} rows in view (at most {fmtInt(tail.ring.capacity)}), {fmtInt(snap.scrolledOut)} scrolled out · requested {fmtInt(snap.requestedRate)}/s
+            </span>
+          </span>
+          <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+            <ToolbarSearch
+              id="tail-quick"
+              label="Filter shown rows"
+              placeholder="Filter shown rows"
+              value={quick}
+              maxLength={QUICK_FILTER_MAX}
+              onChange={(e) => setQuick(e.target.value.slice(0, QUICK_FILTER_MAX))}
+              className="sm:w-52 lg:w-56"
+            />
+            {paused && snap.rows > 0 ? (
+              <Button variant="secondary" aria-pressed={readMode} onClick={() => setReadMode((v) => !v)} data-testid="tail-read">
+                <BookOpen aria-hidden="true" /> {readMode ? 'Back to the live list' : `Read all ${fmtInt(snap.rows)} paused rows`}
+              </Button>
+            ) : null}
+            <Button
+              variant="secondary"
+              aria-pressed={following}
+              onClick={() => {
+                setReadingLost(false);
+                anchor.current = null;
+                setFollowing(true);
+              }}
+              data-testid="tail-follow"
+            >
+              <ArrowDownToLine aria-hidden="true" /> {following ? 'Following newest' : newSincePause ? `${fmtInt(newSincePause)} new: jump to newest` : 'Follow newest'}
+            </Button>
+            {streaming ? (
+              <Button variant="secondary" onClick={() => tail.pause()} data-testid="tail-pause">
+                <Pause aria-hidden="true" /> Pause
+              </Button>
+            ) : (
+              <Button onClick={() => tail.resume()} disabled={snap.state === 'unavailable' || snap.state === 'unauthorized'} data-testid="tail-resume">
+                <Play aria-hidden="true" /> Resume
+              </Button>
+            )}
           </div>
         </div>
-      )}
-      {expanded ? (
-        <section aria-label="Selected event" className="rounded-md border border-border p-3 text-sm" data-testid="tail-expanded">
-          <div className="mb-1 flex flex-wrap items-center gap-2">
-            <SafeText value={expanded.kind} mono />
-            <span className="text-xs text-fg-muted">
-              from <SafeText value={expanded.source} mono /> · event time {expanded.eventTime} · ingested {expanded.ingestTime} · {expanded.timeliness || 'timeliness unknown'}
-            </span>
-            <ClassificationBadge value={expanded.classification} />
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                void navigator.clipboard.writeText(rowText(expanded)).then(() => setCopied(true));
-              }}
-            >
-              <Copy aria-hidden="true" /> {copied ? 'Copied as text' : 'Copy as text'}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setExpanded(null)}>
-              Close
-            </Button>
+        {sampling ? (
+          <p className="border-b border-warn-border bg-warn-bg px-3 py-2 text-xs text-warn-fg" data-testid="tail-sampling">
+            {sampling}
+            {snap.serverStatus?.samplingRatio !== null && snap.serverStatus?.samplingRatio !== undefined ? ` The server is sending ${(snap.serverStatus.samplingRatio * 100).toFixed(1)} % of matching events.` : ''}
+          </p>
+        ) : (
+          <p className="border-b border-divider px-3 py-2 text-xs text-fg-subtle" data-testid="tail-sampling">
+            {!snap.serverStatus
+              ? 'Waiting for the server’s first status report (one interval after opening).'
+              : snap.serverStatus.arrivalRate === null
+                ? 'Arrival rate: measuring. All events so far are shown.'
+                : `About ${rateText(snap.serverStatus.arrivalRate)} matching events per second arriving${filtered && snap.serverStatus.totalRate !== null ? ` (${rateText(snap.serverStatus.totalRate)} per second in total at these sources)` : ''}; all shown so far.`}
+          </p>
+        )}
+        {readingLost && !following ? (
+          <p className="border-b border-divider px-3 py-2 text-xs text-warn-fg" data-testid="tail-reading-lost">
+            The rows you were reading scrolled out of the buffer (it keeps at most {fmtInt(tail.ring.capacity)} rows); you are now at the oldest row kept.
+          </p>
+        ) : null}
+        {readMode && paused ? (
+          <ReadList tail={tail} onClose={() => setReadMode(false)} onSelect={setExpanded} />
+        ) : (
+          <div
+            ref={scrollRef}
+            onScroll={onScroll}
+            // A scrollable region must be keyboard focusable so it can be scrolled without a mouse.
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+            tabIndex={0}
+            role="region"
+            aria-label="Incoming events, newest last"
+            className={cn('relative overflow-auto text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus', compact ? 'h-80' : 'h-[calc(100vh-22rem)] min-h-96')}
+            data-testid="tail-scroll"
+          >
+            <div aria-hidden="true" className="sticky top-0 z-10 flex h-9 items-center gap-3 border-b border-divider bg-surface px-3 font-medium text-fg-muted">
+              <span className="w-44 shrink-0">Event time</span>
+              <span className="w-28 shrink-0">Source</span>
+              <span className="w-36 shrink-0">Kind</span>
+              <span className="w-20 shrink-0">Timeliness</span>
+              <span className="w-24 shrink-0">Classification</span>
+              <span className="flex-1">Attributes (bounded preview)</span>
+            </div>
+            {count === 0 ? <EmptyStream state={snap.state} filtering={Boolean(quick.trim())} /> : null}
+            <div style={{ height: virtualizer.getTotalSize() }} className="relative w-full">
+              {virtualizer.getVirtualItems().map((vi) => {
+                const r = rowAt(vi.index);
+                if (!r) return null;
+                return (
+                  <button
+                    type="button"
+                    key={r.seq}
+                    data-row=""
+                    onClick={() => setExpanded(r)}
+                    className={cn(
+                      'absolute left-0 flex w-full items-center gap-3 border-b border-divider px-3 text-left hover:bg-surface-2 focus-visible:bg-selection',
+                      expanded?.seq === r.seq && 'bg-selection',
+                      !reduceMotion && snap.displayRate < 5 && 'transition-colors',
+                    )}
+                    style={{ top: vi.start - HEADER_HEIGHT, height: ROW_HEIGHT }}
+                    title="Show this event"
+                  >
+                    <span className="w-44 shrink-0 truncate font-mono text-fg-muted">{r.eventTime}</span>
+                    <span className="w-28 shrink-0 truncate">
+                      <SafeText value={r.source} expandable={false} max={60} />
+                    </span>
+                    <span className="w-36 shrink-0 truncate">
+                      <SafeText value={r.kind} expandable={false} max={60} />
+                    </span>
+                    <span className="w-20 shrink-0 truncate text-fg-muted">{r.timeliness || '—'}</span>
+                    <span className="w-24 shrink-0 truncate">{r.classification}</span>
+                    <span className="min-w-0 flex-1 truncate font-mono">
+                      <SafeText value={r.preview} expandable={false} max={400} />
+                      {r.truncated ? <span className="ml-1 text-fg-subtle">[truncated{r.originalSize ? `, ${fmtSize(r.originalSize)}` : ''}]</span> : null}
+                      {r.loopGuard ? <span className="ml-1 text-fg-subtle">[loop-guarded]</span> : null}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          {expanded.entities ? (
-            <p className="mb-1 text-xs">
-              Entities: <SafeText value={expanded.entities} mono max={600} />
-            </p>
-          ) : null}
-          <LongText value={expanded.full} mono label="Event attributes (bounded, untrusted)" max={8000} />
-          {expanded.truncated ? (
-            <p className="mt-1 text-xs text-fg-subtle" data-testid="tail-truncated">
-              Truncated: this is a prefix of the event’s attributes{expanded.originalSize ? `; the original was ${fmtInt(expanded.originalSize)} bytes` : ''}.
-            </p>
-          ) : null}
+        )}
+      </div>
+      {expanded ? (
+        <section aria-label="Selected event" className={cardSurface} data-testid="tail-expanded">
+          <CardHead
+            title={<SafeText value={expanded.kind} mono />}
+            description={
+              <>
+                From <SafeText value={expanded.source} mono /> · event time {expanded.eventTime} · ingested {expanded.ingestTime} · {expanded.timeliness || 'timeliness unknown'}
+              </>
+            }
+            action={
+              <>
+                <ClassificationBadge value={expanded.classification} />
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(rowText(expanded)).then(() => setCopied(true));
+                  }}
+                >
+                  <Copy aria-hidden="true" /> {copied ? 'Copied as text' : 'Copy as text'}
+                </Button>
+                <Button variant="ghost" onClick={() => setExpanded(null)}>
+                  <X aria-hidden="true" /> Close
+                </Button>
+              </>
+            }
+          />
+          <div className="space-y-2 px-5 pt-2 pb-5 text-sm">
+            {expanded.entities ? (
+              <p className="text-xs">
+                <span className="text-fg-muted">Entities</span> <SafeText value={expanded.entities} mono max={600} />
+              </p>
+            ) : null}
+            <LongText value={expanded.full} mono label="Event attributes (bounded, untrusted)" max={8000} />
+            {expanded.truncated ? (
+              <p className="text-xs text-fg-subtle" data-testid="tail-truncated">
+                Truncated: this is a prefix of the event’s attributes{expanded.originalSize ? `; the original was ${fmtInt(expanded.originalSize)} bytes` : ''}.
+              </p>
+            ) : null}
+          </div>
         </section>
       ) : null}
+
+      {/* What this view is (and is not), and where the complete data lives: footnotes, as under the findings list. */}
+      <div className="space-y-1.5 text-xs text-fg-subtle">
+        <p className="flex gap-1.5">
+          <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+          <span>
+            A live, sampled view for checking that data arrives and is mapped correctly. It is not a search tool, not complete and not evidence
+            {toolLinks.length ? ': for the complete data use your own tools (links below).' : ': use your own log tools for that.'} Opening and closing this view is recorded in the audit log.
+          </span>
+        </p>
+        <ExternalLinks lead="The same source and the last 15 minutes in your tools:" context={linkContext} />
+      </div>
     </section>
+  );
+}
+
+const STATE_TEXT: Record<string, string> = {
+  streaming: 'Streaming',
+  paused: 'Paused',
+  hidden: 'Stopped (tab in background)',
+  reconnecting: 'Reconnecting',
+  connecting: 'Connecting',
+};
+
+/** The stream's state as the same badge as the header's live indicator: an icon, a word and a tone. */
+const STATE_LOOK: Partial<Record<TailSnapshot['state'], { tone: Tone; icon: LucideIcon; spin?: boolean }>> = {
+  streaming: { tone: 'ok', icon: CircleCheck },
+  connecting: { tone: 'neutral', icon: Loader, spin: true },
+  reconnecting: { tone: 'warn', icon: RefreshCw, spin: true },
+  paused: { tone: 'neutral', icon: Pause },
+  hidden: { tone: 'neutral', icon: Pause },
+};
+
+function StreamState({ state }: { state: TailSnapshot['state'] }) {
+  const { tone, icon: Icon, spin } = STATE_LOOK[state] ?? { tone: 'neutral' as Tone, icon: Unplug };
+  return (
+    <span className={badgeVariants({ tone })}>
+      <Icon aria-hidden="true" className={cn(spin && 'animate-spin motion-reduce:animate-none')} />
+      {STATE_TEXT[state] ?? 'Not streaming'}
+    </span>
+  );
+}
+
+/** Shown inside the list while it has no rows, so an empty stream says why. */
+function EmptyStream({ state, filtering }: { state: TailSnapshot['state']; filtering: boolean }) {
+  const text = filtering
+    ? 'No row in the buffer matches this filter.'
+    : state === 'connecting' || state === 'reconnecting'
+      ? 'Connecting to the stream…'
+      : state === 'streaming'
+        ? 'No events yet. They appear here as they arrive.'
+        : state === 'paused' || state === 'hidden'
+          ? 'Paused. Resume to see new events.'
+          : 'The stream is not available.';
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-9 bottom-0 flex flex-col items-center justify-center gap-2 font-sans text-sm text-fg-muted">
+      <Radio aria-hidden="true" className="size-5 text-fg-subtle" />
+      {text}
+    </div>
   );
 }
 
@@ -418,7 +492,7 @@ function ReadList({ tail, onClose, onSelect }: { tail: LiveTail; onClose: () => 
   const headingRef = React.useRef<HTMLHeadingElement>(null);
   React.useEffect(() => headingRef.current?.focus(), []);
   return (
-    <section aria-labelledby="tail-read-h" className="max-h-[70vh] overflow-auto rounded-md border border-border bg-surface p-3" data-testid="tail-read-list">
+    <section aria-labelledby="tail-read-h" className="max-h-[70vh] overflow-auto p-4" data-testid="tail-read-list">
       <h3 id="tail-read-h" ref={headingRef} tabIndex={-1} className="mb-2 text-sm font-semibold">
         {fmtInt(rows.length)} paused rows, oldest first (a sample, not the complete stream)
       </h3>
@@ -434,7 +508,7 @@ function ReadList({ tail, onClose, onSelect }: { tail: LiveTail; onClose: () => 
           </li>
         ))}
       </ol>
-      <Button size="sm" variant="outline" className="mt-2" onClick={onClose}>
+      <Button variant="secondary" className="mt-2" onClick={onClose}>
         Back to the live list
       </Button>
     </section>

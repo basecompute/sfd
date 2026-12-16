@@ -1,11 +1,12 @@
 /** Top-level live events page with the server-side filter set (changing a filter reconnects). */
 import { useNavigate, useSearch } from '@tanstack/react-router';
+import { Boxes, Clock, Database, Fingerprint, Tag } from 'lucide-react';
 import * as React from 'react';
 import { useAccess } from '@/app/auth';
 import { useDocumentTitle } from '@/app/title';
 import { NotAvailable, PageHeader } from '@/components/page';
-import { Button } from '@/components/ui/button';
-import { Input, Label, Select } from '@/components/ui/input';
+import { FilterMenu } from '@/components/ui/filter-menu';
+import { ResetButton, Toolbar, ToolbarRow, ToolbarSearch } from '@/components/ui/toolbar';
 import { LiveEventsView } from '@/live-events/view';
 import type { TailFilters } from '@/live-events/tail';
 
@@ -52,49 +53,38 @@ export function LiveEventsPage() {
   return (
     <>
       <PageHeader title="Live events" description="Incoming telemetry as it arrives, sampled and bounded so the browser stays responsive." />
-      <form role="search" aria-label="Filter live events (server side)" className="mb-3 flex flex-wrap items-end gap-2" onSubmit={(e) => e.preventDefault()}>
-        <FilterInput id="lv-source" label="Sources (comma separated)" value={search.source} onCommit={(v) => set({ source: v })} />
-        <FilterInput id="lv-kind" label="Kinds or prefixes" value={search.kind} onCommit={(v) => set({ kind: v })} />
-        <FilterInput id="lv-etype" label="Entity type" value={search.entity_type} onCommit={(v) => set({ entity_type: v })} />
-        <FilterInput id="lv-eid" label="Entity id" value={search.entity_id} onCommit={(v) => set({ entity_id: v })} />
-        <div className="flex flex-col gap-0.5">
-          <Label htmlFor="lv-time">Timeliness</Label>
-          <Select id="lv-time" value={search.timeliness ?? ''} onChange={(e) => set({ timeliness: e.target.value || undefined })}>
-            <option value="">Any</option>
-            <option value="on_time">On time</option>
-            <option value="late">Late</option>
-          </Select>
-        </div>
-        <div className="flex min-w-56 flex-1 flex-col gap-0.5">
-          <Label htmlFor="lv-q">Contains (server side)</Label>
-          <Input id="lv-q" data-page-search="" value={q} maxLength={200} onChange={(e) => setQ(e.target.value.slice(0, 200))} />
-        </div>
-        <Button variant="ghost" size="sm" onClick={() => void navigate({ search: {}, replace: true })}>
-          Clear filters
-        </Button>
-      </form>
+      <Toolbar label="Filter live events (server side)" className="flex-col items-stretch">
+        <ToolbarRow>
+          <ToolbarSearch id="lv-q" label="Contains (server side)" data-page-search="" value={q} maxLength={200} onChange={(e) => setQ(e.target.value.slice(0, 200))} />
+        </ToolbarRow>
+        <ToolbarRow className="flex-nowrap items-start">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            <FilterMenu
+              facets={[
+                { id: 'source', label: 'Sources', icon: Database, text: { placeholder: 'Comma separated' }, value: search.source ? [search.source] : undefined, onChange: (v) => set({ source: v?.[0] }), options: [] },
+                { id: 'kind', label: 'Kinds or prefixes', icon: Tag, text: { placeholder: 'e.g. dns, conn' }, value: search.kind ? [search.kind] : undefined, onChange: (v) => set({ kind: v?.[0] }), options: [] },
+                { id: 'entity_type', label: 'Entity type', icon: Boxes, text: { placeholder: 'e.g. host' }, value: search.entity_type ? [search.entity_type] : undefined, onChange: (v) => set({ entity_type: v?.[0] }), options: [], note: 'Used together with an entity id.' },
+                { id: 'entity_id', label: 'Entity id', icon: Fingerprint, text: {}, value: search.entity_id ? [search.entity_id] : undefined, onChange: (v) => set({ entity_id: v?.[0] }), options: [], note: 'Used together with an entity type.' },
+                {
+                  id: 'timeliness',
+                  label: 'Timeliness',
+                  icon: Clock,
+                  single: true,
+                  value: search.timeliness ? [search.timeliness] : undefined,
+                  onChange: (v) => set({ timeliness: v?.[0] || undefined }),
+                  options: [
+                    { value: '', label: 'Any' },
+                    { value: 'on_time', label: 'On time' },
+                    { value: 'late', label: 'Late' },
+                  ],
+                },
+              ]}
+            />
+          </div>
+          {Object.values(search).some(Boolean) ? <ResetButton onClick={() => void navigate({ search: {}, replace: true })}>Clear filters</ResetButton> : null}
+        </ToolbarRow>
+      </Toolbar>
       <LiveEventsView filters={filters} />
     </>
-  );
-}
-
-function FilterInput({ id, label, value, onCommit }: { id: string; label: string; value: string | undefined; onCommit: (v: string | undefined) => void }) {
-  const [v, setV] = React.useState(value ?? '');
-  React.useEffect(() => setV(value ?? ''), [value]);
-  return (
-    <div className="flex flex-col gap-0.5">
-      <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        value={v}
-        maxLength={300}
-        onChange={(e) => setV(e.target.value)}
-        onBlur={() => onCommit(v.trim() || undefined)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') onCommit(v.trim() || undefined);
-        }}
-        className="w-44"
-      />
-    </div>
   );
 }
