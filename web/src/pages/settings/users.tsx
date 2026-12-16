@@ -1,6 +1,6 @@
 /** Users and roles (administrator). */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { UserPlus } from 'lucide-react';
+import { CircleAlert, UserPlus } from 'lucide-react';
 import * as React from 'react';
 import { api, call, newIdempotencyKey } from '@/api/client';
 import { ApiError, describeError } from '@/api/errors';
@@ -29,7 +29,7 @@ export function UsersPage() {
   const q = useQuery(users());
   const access = useAccess();
   const [creating, setCreating] = React.useState(false);
-  const [confirm, setConfirm] = React.useState<{ user: S.User; patch: { role?: string; disabled?: boolean }; text: string } | null>(null);
+  const [confirm, setConfirm] = React.useState<{ user: S.User; patch: { role?: string; disabled?: boolean }; title: string; text: string } | null>(null);
   const client = useQueryClient();
   const update = useMutation({
     mutationFn: (v: { user: S.User; patch: { role?: string; disabled?: boolean } }) =>
@@ -71,7 +71,7 @@ export function UsersPage() {
       />
       <DataRegion query={q} label="Users">
         {(d) => (
-          <Table>
+          <Table framed>
             <caption className="sr-only">Users</caption>
             <THead>
               <TR>
@@ -90,7 +90,7 @@ export function UsersPage() {
                 const self = u.user_id === access.session.user.user_id;
                 return (
                   <TR key={u.user_id}>
-                    <TD>
+                    <TD className="whitespace-nowrap">
                       <SafeText value={u.username} max={64} />
                       {self ? <span className="ml-1 text-xs text-fg-muted">(you)</span> : null}
                     </TD>
@@ -99,7 +99,7 @@ export function UsersPage() {
                         aria-label={`Role of ${u.username}`}
                         value={u.role}
                         disabled={update.isPending}
-                        onChange={(e) => setConfirm({ user: u, patch: { role: e.target.value }, text: `Change ${u.username}'s role from ${roleLabel(u.role)} to ${roleLabel(e.target.value)}? They will be signed out everywhere.` })}
+                        onChange={(e) => setConfirm({ user: u, patch: { role: e.target.value }, title: 'Change this user’s role?', text: `From ${roleLabel(u.role)} to ${roleLabel(e.target.value)}. They will be signed out everywhere.` })}
                       >
                         {ROLES.map((r) => (
                           <option key={r} value={r}>
@@ -118,23 +118,23 @@ export function UsersPage() {
                       )}
                       {u.failed_logins ? <span className="ml-1 text-xs text-fg-muted">{u.failed_logins} failed sign-ins</span> : null}
                     </TD>
-                    <TD>{u.last_login_at ? formatAbsolute(u.last_login_at) : 'Never'}</TD>
-                    <TD>{formatAbsolute(u.password_changed_at)}</TD>
+                    <TD className="whitespace-nowrap">{u.last_login_at ? formatAbsolute(u.last_login_at) : 'Never'}</TD>
+                    <TD className="whitespace-nowrap">{formatAbsolute(u.password_changed_at)}</TD>
                     <TD className="flex flex-wrap gap-1.5">
                       {u.locked_until || u.failed_logins > 0 ? (
-                        <Button size="sm" variant="outline" disabled={unlock.isPending} onClick={() => unlock.mutate(u)} aria-label={`Unlock ${u.username}`}>
+                        <Button variant="secondary" disabled={unlock.isPending} onClick={() => unlock.mutate(u)} aria-label={`Unlock ${u.username}`}>
                           Unlock
                         </Button>
                       ) : null}
                       <Button
-                        size="sm"
-                        variant={u.disabled ? 'outline' : 'destructive'}
+                        variant="secondary"
                         disabled={update.isPending}
                         onClick={() =>
                           setConfirm({
                             user: u,
                             patch: { disabled: !u.disabled },
-                            text: u.disabled ? `Enable ${u.username}? They will be able to sign in again.` : `Disable ${u.username}? They are signed out everywhere and cannot sign in.`,
+                            title: u.disabled ? 'Enable this user?' : 'Disable this user?',
+                            text: u.disabled ? 'They will be able to sign in again.' : 'They are signed out everywhere and cannot sign in.',
                           })
                         }
                       >
@@ -152,24 +152,27 @@ export function UsersPage() {
         open={confirm !== null}
         onClose={() => setConfirm(null)}
         role="alertdialog"
-        title="Confirm change"
+        title={confirm?.title ?? ''}
+        description={confirm ? <SafeText value={confirm.user.username} /> : null}
         footer={
           <>
-            <Button variant="outline" onClick={() => setConfirm(null)}>
+            <Button variant="secondary" onClick={() => setConfirm(null)} data-autofocus="">
               Cancel
             </Button>
             <Button
+              // Disabling someone is destructive (red, as revoking a token is); enabling or a role change is the primary action.
+              variant={confirm?.patch.disabled === true ? 'destructive' : 'default'}
               onClick={() => {
                 if (confirm) update.mutate({ user: confirm.user, patch: confirm.patch });
                 setConfirm(null);
               }}
             >
-              Confirm
+              {confirm?.patch.disabled === true ? 'Disable user' : confirm?.patch.disabled === false ? 'Enable user' : 'Change role'}
             </Button>
           </>
         }
       >
-        <p className="untrusted text-sm">{confirm?.text}</p>
+        <p className="text-sm">{confirm?.text}</p>
       </Dialog>
       <CreateUserDialog open={creating} onClose={() => setCreating(false)} />
     </>
@@ -210,7 +213,7 @@ function CreateUserDialog({ open, onClose }: { open: boolean; onClose: () => voi
       title="Add user"
       footer={
         <>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
           <Button onClick={() => create.mutate()} disabled={create.isPending || !username || !password}>
@@ -220,7 +223,7 @@ function CreateUserDialog({ open, onClose }: { open: boolean; onClose: () => voi
       }
     >
       <form className="space-y-3" onSubmit={(e) => (e.preventDefault(), create.mutate())}>
-        <Field label="Username">{(p) => <Input {...p} autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} maxLength={64} />}</Field>
+        <Field label="Username">{(p) => <Input {...p} data-autofocus="" autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} maxLength={64} />}</Field>
         <Field label="Initial password" hint={policy ? `${String(policy.min_length)} to ${String(policy.max_length)} characters. Share it securely; the user can change it.` : undefined}>
           {(p) => <Input {...p} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />}
         </Field>
@@ -237,6 +240,7 @@ function CreateUserDialog({ open, onClose }: { open: boolean; onClose: () => voi
         </Field>
         {error ? (
           <Alert tone="danger" role="alert">
+            <CircleAlert aria-hidden="true" />
             <span>{error}</span>
           </Alert>
         ) : null}

@@ -1,6 +1,8 @@
 /** Health problems. */
+import { SectionLabel } from '@/components/page';
+import { cardSurface } from '@/components/ui/card';
 import { Link } from '@tanstack/react-router';
-import { Activity } from 'lucide-react';
+import { Activity, Info, OctagonAlert, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import * as React from 'react';
 import { z } from 'zod';
@@ -8,7 +10,6 @@ import { qk } from '@/api/keys';
 import * as S from '@/api/schemas';
 import { useLive } from '@/live/live-provider';
 import { SafeText } from '@/components/safe-text';
-import { Alert } from '@/components/ui/alert';
 import { formatAbsolute, formatRelative } from '@/lib/time';
 import { useNow } from '@/lib/use-now';
 import { cn } from '@/lib/utils';
@@ -156,10 +157,10 @@ export function groupProblems(problems: string[]): ProblemGroup<string>[] {
   return [...groups.values()].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
 }
 
-const severityClass: Record<string, string> = {
-  critical: 'bg-danger-bg text-danger-fg border-danger-border',
-  warning: 'bg-warn-bg text-warn-fg border-warn-border',
-  info: 'bg-neutral-bg text-neutral-fg border-border',
+const severityMeta: Record<string, { icon: LucideIcon; className: string; label: string }> = {
+  critical: { icon: OctagonAlert, className: 'text-danger-fg', label: 'Critical' },
+  warning: { icon: TriangleAlert, className: 'text-warn-fg', label: 'Warning' },
+  info: { icon: Info, className: 'text-fg-subtle', label: 'Info' },
 };
 
 function SubjectLink({ kind, subject }: { kind: string; subject: string }) {
@@ -173,60 +174,105 @@ function SubjectLink({ kind, subject }: { kind: string; subject: string }) {
   return label;
 }
 
+function countBySeverity(details: S.HealthProblem[]): string {
+  const n = (s: string) => details.filter((d) => d.severity === s).length;
+  const parts = [
+    n('critical') ? `${String(n('critical'))} critical` : '',
+    n('warning') ? `${String(n('warning'))} ${n('warning') === 1 ? 'warning' : 'warnings'}` : '',
+    n('info') ? `${String(n('info'))} info` : '',
+  ].filter(Boolean);
+  const other = details.length - n('critical') - n('warning') - n('info');
+  if (other) parts.push(`${String(other)} other`);
+  return parts.join(' · ');
+}
+
+/**
+ * Runtime problems as a quiet, grouped list: a header
+ * with the count and a per-severity tally, then one row per problem with a severity icon, its
+ * title, the message in muted text and its subject and age on the right. Long messages fold
+ * behind "Show more"; the problem's kind code stays at the end of the row.
+ */
 export function HealthProblems({ problems, details, status, compact }: { problems: string[]; details: S.HealthProblem[]; status: string; compact?: boolean }) {
   const now = useNow();
   if (problems.length === 0 && details.length === 0) return null;
   const typed = details.length > 0;
   const count = typed ? details.length : problems.length;
+  const failed = status === 'failed';
   return (
-    <Alert tone={status === 'failed' ? 'danger' : 'warn'} data-testid="runtime-problems" data-typed={typed ? 'true' : 'false'}>
-      <Activity aria-hidden="true" />
-      <div className="min-w-0 space-y-2">
-        <p className="font-semibold">
-          {count} problem{count === 1 ? '' : 's'} reported by the runtime
-        </p>
+    <section
+      aria-label="Runtime problems"
+      data-testid="runtime-problems"
+      data-typed={typed ? 'true' : 'false'}
+      className={cn(!compact && cardSurface, 'text-sm')}
+    >
+      <header className={cn('flex items-center gap-3', compact ? 'pb-2' : 'px-5 pt-4 pb-3')}>
+        <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg', failed ? 'bg-danger-bg text-danger-fg' : 'bg-warn-bg text-warn-fg')}>
+          <Activity aria-hidden="true" className="size-4" />
+        </span>
+        <div className="min-w-0">
+          <p className="font-semibold">
+            {count} problem{count === 1 ? '' : 's'} reported by the runtime
+          </p>
+          {typed ? <p className="text-xs text-fg-muted">{countBySeverity(details)}</p> : null}
+        </div>
+      </header>
+      <div className={cn('space-y-3', compact ? '' : 'px-2 pb-3')}>
         {typed
           ? groupDetails(details).map((g) => (
               <section key={g.id} aria-label={g.label} data-problem-group={g.id}>
-                <h3 className="text-sm font-medium">
-                  {g.label} ({g.items.length})
-                </h3>
-                <ul className={cn('space-y-1 text-sm', compact ? '' : 'pl-1')}>
-                  {g.items.map((p, i) => (
-                    <li key={i} className="flex flex-wrap items-baseline gap-x-2" data-kind={p.kind}>
-                      <span className={cn('rounded border px-1 text-[0.7rem] font-semibold uppercase', severityClass[p.severity] ?? severityClass.info)}>{p.severity}</span>
-                      {KIND_TITLES[p.kind] ? (
-                        <strong className="font-medium" data-testid="problem-title">
-                          {KIND_TITLES[p.kind]}:
-                        </strong>
-                      ) : null}
-                      {p.kind === 'investigation.unresolved' ? <UnresolvedNote subject={p.subject} message={p.message} /> : null}
-                      <SafeText value={p.message} max={600} />
-                      {p.subject ? (
-                        <span className="text-xs">
-                          · <SubjectLink kind={p.kind} subject={p.subject} />
-                        </span>
-                      ) : null}
-                      {p.since ? (
-                        <time dateTime={p.since} title={formatAbsolute(p.since)} className="text-xs text-fg-muted">
-                          · since {formatRelative(p.since, now)}
-                        </time>
-                      ) : null}
-                      <KindAction kind={p.kind} />
-                      <span className="font-mono text-[0.7rem] text-fg-subtle">{p.kind}</span>
-                    </li>
-                  ))}
+                <SectionLabel as="h3" className="px-3 pb-1">
+                  {g.label} <span className="tabular-nums">· {g.items.length}</span>
+                </SectionLabel>
+                <ul className="divide-y divide-divider">
+                  {g.items.map((p, i) => {
+                    const sev = severityMeta[p.severity] ?? severityMeta.info!;
+                    return (
+                      <li key={i} className="flex gap-3 rounded-md px-3 py-2.5 hover:bg-surface-2" data-kind={p.kind}>
+                        <sev.icon aria-hidden="true" className={cn('mt-0.5 size-4 shrink-0', sev.className)} />
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                            <p className="min-w-0">
+                              <span className="sr-only">{p.severity}: </span>
+                              {KIND_TITLES[p.kind] ? (
+                                <strong className="font-medium" data-testid="problem-title">
+                                  {KIND_TITLES[p.kind]}
+                                </strong>
+                              ) : (
+                                <strong className="font-medium">{sev.label}</strong>
+                              )}
+                            </p>
+                            <p className="flex shrink-0 flex-wrap items-baseline gap-x-1.5 text-xs text-fg-muted">
+                              {p.subject ? <SubjectLink kind={p.kind} subject={p.subject} /> : null}
+                              {p.subject && p.since ? <span aria-hidden="true">·</span> : null}
+                              {p.since ? (
+                                <time dateTime={p.since} title={formatAbsolute(p.since)}>
+                                  since {formatRelative(p.since, now)}
+                                </time>
+                              ) : null}
+                            </p>
+                          </div>
+                          {p.kind === 'investigation.unresolved' ? <UnresolvedNote subject={p.subject} message={p.message} /> : null}
+                          <p className="text-fg-muted">
+                            <SafeText value={p.message} max={220} />
+                            <span className="ml-2 font-mono text-2xs whitespace-nowrap text-fg-subtle">{p.kind}</span>
+                          </p>
+                          <KindAction kind={p.kind} />
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               </section>
             ))
           : groupProblems(problems).map((g) => (
               <section key={g.id} aria-label={g.label} data-problem-group={g.id}>
-                <h3 className="text-sm font-medium">
-                  {g.label} ({g.items.length})
-                </h3>
-                <ul className="list-disc pl-4 text-sm">
+                <SectionLabel as="h3" className="px-3 pb-1">
+                  {g.label} <span className="tabular-nums">· {g.items.length}</span>
+                </SectionLabel>
+                <ul className="divide-y divide-divider">
                   {g.items.map((p, i) => (
-                    <li key={i}>
+                    <li key={i} className="flex gap-3 rounded-md px-3 py-2.5">
+                      <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warn-fg" />
                       <SafeText value={p} max={600} />
                     </li>
                   ))}
@@ -234,7 +280,7 @@ export function HealthProblems({ problems, details, status, compact }: { problem
               </section>
             ))}
       </div>
-    </Alert>
+    </section>
   );
 }
 

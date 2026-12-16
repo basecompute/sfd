@@ -1,6 +1,6 @@
 /** Service tokens: scoped, revocable; the secret is shown once at creation. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy, KeyRound, Link2, TriangleAlert } from 'lucide-react';
+import { CircleAlert, Copy, KeyRound, Link2, TriangleAlert } from 'lucide-react';
 import * as React from 'react';
 import { api, call, newIdempotencyKey } from '@/api/client';
 import { ApiError, describeError } from '@/api/errors';
@@ -21,7 +21,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { humanize } from '@/lib/text';
-import { formatAbsolute } from '@/lib/time';
+import { formatAbsolute, formatClock, formatDay, formatIso } from '@/lib/time';
 
 const SCOPES = [
   { value: 'ingest', label: 'Ingest', text: 'Submit telemetry to the sources you choose. Cannot read anything.' },
@@ -110,7 +110,7 @@ export function TokensPage() {
       ) : null}
       <DataRegion query={q} label="Service tokens" isEmpty={(d) => d.items.length === 0} empty={<EmptyState icon={KeyRound} title="No service tokens have been issued." />}>
         {(d) => (
-          <Table>
+          <Table framed>
             <caption className="sr-only">Service tokens</caption>
             <THead>
               <TR>
@@ -128,7 +128,7 @@ export function TokensPage() {
             <TBody>
               {d.items.map((t) => (
                 <TR key={t.token_id}>
-                  <TD>
+                  <TD className="whitespace-nowrap">
                     <SafeText value={t.name} max={80} />
                     <span className="block font-mono text-xs text-fg-subtle">{t.token_id}</span>
                   </TD>
@@ -145,37 +145,37 @@ export function TokensPage() {
                         ))}
                       </span>
                     ) : null}
+                  </TD>
+                  <TD className="min-w-40">
+                    <HealthBadge value={t.active ? (t.ingest_unbound ? 'degraded' : 'ok') : 'disabled'} label={t.revoked_at ? 'Revoked' : t.active ? 'Active' : 'Expired'} />
                     {t.ingest_unbound && t.active ? (
-                      <span className="mt-0.5 block font-medium text-warn-fg" data-testid="token-unbound">
+                      <span className="mt-0.5 block text-xs font-medium text-warn-fg" data-testid="token-unbound">
                         Not bound: accepted for every source
                       </span>
                     ) : null}
-                  </TD>
-                  <TD>
-                    <HealthBadge value={t.active ? (t.ingest_unbound ? 'degraded' : 'ok') : 'disabled'} label={t.revoked_at ? 'Revoked' : t.active ? 'Active' : 'Expired'} />
                     {t.revoked_at ? (
                       <span className="mt-0.5 block text-xs text-fg-muted" data-testid="token-revoked-reason">
                         {t.revoked_reason ? (REVOKED_REASON[t.revoked_reason] ?? humanize(t.revoked_reason)) : 'Revoked'} on {formatAbsolute(t.revoked_at)}
                       </span>
                     ) : null}
                   </TD>
-                  <TD>{t.last_used_at ? formatAbsolute(t.last_used_at) : 'Never'}</TD>
-                  <TD>{t.expires_at ? formatAbsolute(t.expires_at) : <span className="font-medium text-warn-fg">Never</span>}</TD>
-                  <TD className="text-xs">
-                    {formatAbsolute(t.created_at)}
-                    <span className="block text-fg-subtle">
-                      by <SafeText value={t.created_by} mono max={40} />
+                  <TD>{t.last_used_at ? <Stamp at={t.last_used_at} /> : 'Never'}</TD>
+                  <TD>{t.expires_at ? <Stamp at={t.expires_at} /> : <span className="font-medium text-warn-fg">Never</span>}</TD>
+                  <TD>
+                    <Stamp at={t.created_at} />
+                    <span className="block max-w-36 truncate text-xs text-fg-muted">
+                      by <SafeText value={t.created_by} mono max={40} expandable={false} />
                     </span>
                   </TD>
                   <TD>
-                    <div className="flex flex-wrap justify-end gap-1.5">
+                    <div className="flex justify-end gap-1.5 whitespace-nowrap">
                       {t.active && t.scopes.includes('ingest') ? (
-                        <Button size="sm" variant={t.ingest_unbound ? 'default' : 'outline'} onClick={() => setBinding(t)} aria-label={`${t.ingest_unbound ? 'Bind to sources' : 'Sources'}: token ${t.name}`}>
-                          <Link2 aria-hidden="true" /> {t.ingest_unbound ? 'Bind to sources' : 'Sources'}
+                        <Button variant={t.ingest_unbound ? 'default' : 'secondary'} onClick={() => setBinding(t)} aria-label={`${t.ingest_unbound ? 'Bind to sources' : 'Sources'}: token ${t.name}`}>
+                          <Link2 aria-hidden="true" /> {t.ingest_unbound ? 'Bind' : 'Sources'}
                         </Button>
                       ) : null}
                       {t.active ? (
-                        <Button size="sm" variant="destructive" onClick={() => setRevoking(t)} aria-label={`Revoke token ${t.name}`}>
+                        <Button variant="secondary" onClick={() => setRevoking(t)} aria-label={`Revoke token ${t.name}`}>
                           Revoke
                         </Button>
                       ) : null}
@@ -195,7 +195,7 @@ export function TokensPage() {
         description={revoking ? <SafeText value={revoking.name} /> : null}
         footer={
           <>
-            <Button variant="outline" onClick={() => setRevoking(null)}>
+            <Button variant="secondary" onClick={() => setRevoking(null)} data-autofocus="">
               Cancel
             </Button>
             <Button
@@ -243,7 +243,7 @@ function BindSourcesDialog({ token, onClose }: { token: S.ServiceToken | null; o
       description={token ? <SafeText value={token.name} /> : null}
       footer={
         <>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose} data-autofocus="">
             Cancel
           </Button>
           <Button onClick={() => token && bind.mutate(token)} disabled={bind.isPending || chosen.size === 0}>
@@ -257,6 +257,7 @@ function BindSourcesDialog({ token, onClose }: { token: S.ServiceToken | null; o
         <SourcePicker value={chosen} onChange={setChosen} max={64} />
         {error ? (
           <Alert tone="danger" role="alert">
+            <CircleAlert aria-hidden="true" />
             <span>{error}</span>
           </Alert>
         ) : null}
@@ -350,9 +351,9 @@ function IssueTokenDialog({ open, onClose }: { open: boolean; onClose: () => voi
               Secret for <SafeText value={created.token.name} /> (send as <code>Authorization: Bearer &lt;secret&gt;</code>)
             </label>
             <div className="flex gap-2">
-              <Input id="token-secret" readOnly value={created.secret} className="font-mono" onFocus={(e) => e.target.select()} />
+              <Input id="token-secret" data-autofocus="" readOnly value={created.secret} className="font-mono" onFocus={(e) => e.target.select()} />
               <Button
-                variant="outline"
+                variant="secondary"
                 onClick={() => {
                   void navigator.clipboard.writeText(created.secret).then(
                     () => {
@@ -379,7 +380,7 @@ function IssueTokenDialog({ open, onClose }: { open: boolean; onClose: () => voi
       title="Issue a service token"
       footer={
         <>
-          <Button variant="outline" onClick={close}>
+          <Button variant="secondary" onClick={close}>
             Cancel
           </Button>
           <Button onClick={() => issue.mutate()} disabled={issue.isPending || !name.trim() || scopes.size === 0 || (ingest && chosen.size === 0)}>
@@ -390,7 +391,7 @@ function IssueTokenDialog({ open, onClose }: { open: boolean; onClose: () => voi
     >
       <form className="space-y-3" onSubmit={(e) => (e.preventDefault(), issue.mutate())}>
         <Field label="Name" hint="What uses it, e.g. “otel-collector-dc1”.">
-          {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} maxLength={128} />}
+          {(p) => <Input {...p} data-autofocus="" value={name} onChange={(e) => setName(e.target.value)} maxLength={128} />}
         </Field>
         <fieldset>
           <legend className="mb-1 text-xs font-medium text-fg-muted">Scopes (least privilege)</legend>
@@ -453,10 +454,21 @@ function IssueTokenDialog({ open, onClose }: { open: boolean; onClose: () => voi
         ) : null}
         {error ? (
           <Alert tone="danger" role="alert">
+            <CircleAlert aria-hidden="true" />
             <span>{error}</span>
           </Alert>
         ) : null}
       </form>
     </Dialog>
+  );
+}
+
+/** A timestamp in a narrow column: the day, then the clock time beneath it; the full time is in the element's title. */
+function Stamp({ at }: { at: string }) {
+  return (
+    <time dateTime={formatIso(at)} title={formatAbsolute(at)} className="whitespace-nowrap">
+      {formatDay(at)}
+      <span className="block text-xs text-fg-muted tabular-nums">{formatClock(at)}</span>
+    </time>
   );
 }

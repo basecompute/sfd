@@ -4,18 +4,21 @@ import { HealthProblems, useHealthStreamUpdates } from '@/features/health-proble
 import { DemoInferenceNote } from '@/features/demo';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Activity } from 'lucide-react';
+import { Activity, Boxes, Database, FileJson, Sparkles, Settings, TimerOff, Workflow } from 'lucide-react';
 import { health } from '@/api/queries';
 import { useAccess } from '@/app/auth';
 import { useDocumentTitle } from '@/app/title';
 import { DataRegion, FreshnessStamp } from '@/components/data-region';
 import { HealthBadge } from '@/components/indicators';
-import { PageHeader, Stat } from '@/components/page';
+import { PageHeader } from '@/components/page';
+import { AccordionItem } from '@/components/ui/accordion';
 import { LongText, SafeText } from '@/components/safe-text';
 import { Alert } from '@/components/ui/alert';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { buttonVariants } from '@/components/ui/button';
+import { Card, CardContent, CardHead, MetricGrid } from '@/components/ui/card';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { humanize, txt } from '@/lib/text';
+import { cn } from '@/lib/utils';
 import { formatAbsolute, formatDuration } from '@/lib/time';
 
 const stateTone: Record<string, string> = {
@@ -45,7 +48,9 @@ export function RuntimePage() {
       <PageHeader
         title="Runtime"
         description="The health of this SFD runtime: its components, event pipeline, queues and store."
-        actions={access.can('manage_users') || access.can('administer_configuration') || access.can('read_audit') || access.can('manage_tokens') ? <Link to="/settings">Settings, users and audit</Link> : undefined}
+        actions={access.can('manage_users') || access.can('administer_configuration') || access.can('read_audit') || access.can('manage_tokens') ? <Link to="/settings" className={cn(buttonVariants({ variant: 'secondary' }), 'no-underline')}>
+              <Settings aria-hidden="true" /> Settings
+            </Link> : undefined}
       />
       <DataRegion query={q} label="Runtime health">
         {(d) => {
@@ -61,21 +66,18 @@ export function RuntimePage() {
           const uptime = (Date.parse(r.taken_at) - Date.parse(r.started_at)) / 1000;
           return (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <HealthBadge value={stateTone[r.status] ?? r.status} label={`Runtime ${humanize(r.status).toLowerCase()}`} />
-                <FreshnessStamp at={r.taken_at} label="Snapshot" />
                 <span className="text-xs text-fg-muted">
-                  Up {formatDuration(uptime)} (since {formatAbsolute(r.started_at)})
+                  Up <span title={`Since ${formatAbsolute(r.started_at)}`}>{formatDuration(uptime)}</span>
                   {r.config_revision ? ` · configuration revision ${String(r.config_revision)}` : ''}
                 </span>
+                <FreshnessStamp at={r.taken_at} label="Snapshot" />
               </div>
               <HealthProblems problems={r.problems} details={r.problem_details} status={r.status} />
               {r.coverage_gaps?.length ? (
                 <Card data-testid="coverage-gaps">
-                  <CardHeader>
-                    <CardTitle>Not analysed: over the time budget</CardTitle>
-                    <span className="text-xs text-fg-muted">Events these processors skipped; findings they would have raised may be missing</span>
-                  </CardHeader>
+                  <CardHead icon={TimerOff} title="Not analysed: over the time budget" description="Events these processors skipped; findings they would have raised may be missing" />
                   <CardContent>
                     <Table>
                       <caption className="sr-only">Coverage gaps from processing time budgets</caption>
@@ -114,14 +116,21 @@ export function RuntimePage() {
                   Problems updated from the live stream at {formatAbsolute(streamAt)}.
                 </p>
               ) : null}
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-                <Stat label="Events processed" value={r.pipeline.events_processed.toLocaleString()} />
-                <Stat label="Consumer lag" value={r.pipeline.consumer_lag.toLocaleString()} tone={r.pipeline.consumer_lag > 10000 ? 'warn' : undefined} hint="Messages waiting" />
-                <Stat label="Late events" value={r.pipeline.late_events.toLocaleString()} />
-                <Stat label="Dead-lettered" value={r.pipeline.dead_lettered.toLocaleString()} tone={r.pipeline.dead_lettered ? 'warn' : undefined} />
-                <Stat label="Open data gaps" value={r.pipeline.open_data_gaps} tone={r.pipeline.open_data_gaps ? 'warn' : undefined} />
-                <Stat label="Processing failures" value={r.pipeline.processing_failures.toLocaleString()} tone={r.pipeline.processing_failures ? 'danger' : undefined} />
-              </div>
+              <Card>
+                <CardHead icon={Workflow} title="Pipeline" description="Events through ingest, detection and delivery since the runtime started" />
+                <CardContent>
+                  <MetricGrid
+                    items={[
+                      { label: 'Events processed', value: r.pipeline.events_processed.toLocaleString() },
+                      { label: 'Consumer lag', value: r.pipeline.consumer_lag.toLocaleString(), tone: r.pipeline.consumer_lag > 10000 ? 'warn' : undefined, hint: 'Messages waiting' },
+                      { label: 'Late events', value: r.pipeline.late_events.toLocaleString() },
+                      { label: 'Dead-lettered', value: r.pipeline.dead_lettered.toLocaleString(), tone: r.pipeline.dead_lettered ? 'warn' : undefined },
+                      { label: 'Open data gaps', value: r.pipeline.open_data_gaps, tone: r.pipeline.open_data_gaps ? 'warn' : undefined },
+                      { label: 'Processing failures', value: r.pipeline.processing_failures.toLocaleString(), tone: r.pipeline.processing_failures ? 'danger' : undefined },
+                    ]}
+                  />
+                </CardContent>
+              </Card>
               {r.waiting_for_sources.length ? (
                 <Alert tone="warn">
                   <Activity aria-hidden="true" />
@@ -129,9 +138,11 @@ export function RuntimePage() {
                 </Alert>
               ) : null}
               <Card>
-                <CardHeader>
-                  <CardTitle>Components</CardTitle>
-                </CardHeader>
+                <CardHead
+                  icon={Boxes}
+                  title="Components"
+                  description={`${String(r.components.filter((c) => (stateTone[c.state] ?? c.state) === 'ok').length)} of ${String(r.components.length)} running normally`}
+                />
                 <CardContent>
                   <Table>
                     <caption className="sr-only">Runtime components</caption>
@@ -178,14 +189,14 @@ export function RuntimePage() {
               </Card>
               {r.inference ? (
                 <Card>
-                  <CardHeader>
-                    <CardTitle>Inference</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-2">
+                  <CardHead
+                    icon={Sparkles}
+                    title="Inference"
+                    description={`${String(r.inference.queued)} queued`}
+                    action={<HealthBadge value={stateTone[r.inference.state] ?? r.inference.state} label={humanize(r.inference.state)} />}
+                  />
+                  <CardContent className="pt-2">
                     <DemoInferenceNote />
-                    <p className="text-sm">
-                      <HealthBadge value={stateTone[r.inference.state] ?? r.inference.state} label={humanize(r.inference.state)} /> · {r.inference.queued} queued
-                    </p>
                   </CardContent>
                 </Card>
               ) : null}
@@ -193,13 +204,9 @@ export function RuntimePage() {
               <WorkersCard detail={r.detail} />
               {r.detail !== undefined && r.detail !== null ? (
                 <Card>
-                  <CardHeader>
-                    <CardTitle>Full snapshot</CardTitle>
-                    <span className="text-xs text-fg-muted">Administrators only; secret-free</span>
-                  </CardHeader>
-                  <CardContent>
+                  <AccordionItem storageKey="sfd.runtime.snapshot" title="Full snapshot" icon={FileJson} summary="Administrators only; secret-free">
                     <LongText value={r.detail} mono label="Runtime snapshot" max={20000} />
-                  </CardContent>
+                  </AccordionItem>
                 </Card>
               ) : null}
             </div>
@@ -224,20 +231,20 @@ function StoreCard({ detail }: { detail: unknown }) {
   const wal = num(st.wal_bytes);
   return (
     <Card data-testid="runtime-store">
-      <CardHeader>
-        <CardTitle>Store</CardTitle>
-      </CardHeader>
+      <CardHead icon={Database} title="Store" description="The embedded database: its writer, readers and write-ahead log" />
       <CardContent>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-          <Stat label="Writer" value={writer === null || writer === undefined ? 'Idle' : typeof writer === 'object' ? 'Held' : txt(writer)} tone={writer ? 'warn' : undefined} hint={writer && typeof writer === 'object' ? JSON.stringify(writer).slice(0, 120) : undefined} />
-          <Stat label="Write waiters" value={String(num(st.write_waiters) ?? '—')} tone={(num(st.write_waiters) ?? 0) > 0 ? 'warn' : undefined} />
-          <Stat label="Read-pool waiters" value={String(num(st.read_waiters) ?? '—')} tone={(num(st.read_waiters) ?? 0) > 0 ? 'warn' : undefined} />
-          <Stat label="Readers in use" value={String(num(st.readers_in_use) ?? '—')} />
-          <Stat label="WAL size" value={wal === null ? '—' : wal >= 1048576 ? `${(wal / 1048576).toFixed(1)} MB` : `${(wal / 1024).toFixed(1)} kB`} />
-          <Stat label="Slow operations logged" value={String(num(st.slow_logged) ?? '—')} tone={(num(st.slow_logged) ?? 0) > 0 ? 'warn' : undefined} />
-        </div>
+        <MetricGrid
+          items={[
+            { label: 'Writer', value: writer === null || writer === undefined ? 'Idle' : typeof writer === 'object' ? 'Held' : txt(writer), tone: writer ? 'warn' : undefined, hint: writer && typeof writer === 'object' ? JSON.stringify(writer).slice(0, 120) : undefined },
+            { label: 'Write waiters', value: String(num(st.write_waiters) ?? '—'), tone: (num(st.write_waiters) ?? 0) > 0 ? 'warn' : undefined },
+            { label: 'Read-pool waiters', value: String(num(st.read_waiters) ?? '—'), tone: (num(st.read_waiters) ?? 0) > 0 ? 'warn' : undefined },
+            { label: 'Readers in use', value: String(num(st.readers_in_use) ?? '—') },
+            { label: 'WAL size', value: wal === null ? '—' : wal >= 1048576 ? `${(wal / 1048576).toFixed(1)} MB` : `${(wal / 1024).toFixed(1)} kB` },
+            { label: 'Slow operations logged', value: String(num(st.slow_logged) ?? '—'), tone: (num(st.slow_logged) ?? 0) > 0 ? 'warn' : undefined },
+          ]}
+        />
         {otherScalars.length ? (
-          <ul className="mt-2 text-xs text-fg-muted">
+          <ul className="mt-4 border-t border-divider pt-3 text-xs text-fg-muted">
             {otherScalars.map(([k, v]) => (
               <li key={k}>
                 {humanize(k)}: <SafeText value={String(v)} max={120} />

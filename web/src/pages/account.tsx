@@ -13,7 +13,7 @@ import { PageHeader, Properties } from '@/components/page';
 import { SafeText } from '@/components/safe-text';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHead } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { formatAbsolute, formatRelative } from '@/lib/time';
 import { useNow } from '@/lib/use-now';
@@ -31,12 +31,10 @@ export function AccountPage() {
   const s = access.session;
   return (
     <>
-      <PageHeader title="Account" />
+      <PageHeader title="Account" description="Who you are signed in as, how long the session lasts, and your password." />
       <div className="grid max-w-4xl gap-4 lg:grid-cols-2">
         <Card>
-          <CardHeader>
-            <CardTitle>Signed in</CardTitle>
-          </CardHeader>
+          <CardHead title="Signed in" />
           <CardContent>
             <Properties
               items={[
@@ -89,9 +87,7 @@ function ChangePassword() {
   };
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Change password</CardTitle>
-      </CardHeader>
+      <CardHead title="Change password" />
       <CardContent>
         <form onSubmit={(e) => void submit(e)} className="space-y-3" noValidate>
           <Field label="Current password">{(p) => <Input {...p} type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />}</Field>
