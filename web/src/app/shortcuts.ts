@@ -7,6 +7,7 @@ export type ShortcutDef = { keys: string; description: string; group: string };
 export const SHORTCUTS: ShortcutDef[] = [
   { group: 'Anywhere', keys: '?', description: 'Show keyboard shortcuts' },
   { group: 'Anywhere', keys: '/', description: 'Focus search on the current page' },
+  { group: 'Anywhere', keys: '[', description: 'Collapse or expand the sidebar (wide screens)' },
   { group: 'Anywhere', keys: 'g o', description: 'Go to Overview' },
   { group: 'Anywhere', keys: 'g f', description: 'Go to Findings' },
   { group: 'Anywhere', keys: 'g c', description: 'Go to Incidents' },

@@ -21,22 +21,11 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react';
+import { badgeVariants, toneText, type Tone } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { humanize } from '@/lib/text';
 
-export type Tone = 'critical' | 'high' | 'medium' | 'low' | 'info' | 'ok' | 'warn' | 'danger' | 'neutral';
-
-const toneClass: Record<Tone, string> = {
-  critical: 'border-critical-border bg-critical-bg text-critical-fg',
-  high: 'border-high-border bg-high-bg text-high-fg',
-  medium: 'border-medium-border bg-medium-bg text-medium-fg',
-  low: 'border-low-border bg-low-bg text-low-fg',
-  info: 'border-info-border bg-info-bg text-info-fg',
-  ok: 'border-ok-border bg-ok-bg text-ok-fg',
-  warn: 'border-warn-border bg-warn-bg text-warn-fg',
-  danger: 'border-danger-border bg-danger-bg text-danger-fg',
-  neutral: 'border-neutral-border bg-neutral-bg text-neutral-fg',
-};
+export type { Tone };
 
 export function Pill({
   tone,
@@ -45,6 +34,7 @@ export function Pill({
   title,
   className,
   quiet,
+  iconOnly,
 }: {
   tone: Tone;
   icon: LucideIcon;
@@ -52,19 +42,21 @@ export function Pill({
   title?: string;
   className?: string;
   quiet?: boolean;
+  /** Draw only the icon; the label stays as screen-reader text. */
+  iconOnly?: boolean;
 }) {
   return (
     <span
-      title={title}
+      title={iconOnly ? undefined : title}
       className={cn(
-        'inline-flex max-w-full items-center gap-1 rounded border px-1.5 py-px text-xs font-medium whitespace-nowrap',
-        quiet ? 'border-transparent bg-transparent px-0' : toneClass[tone],
-        quiet && toneClass[tone].split(' ').find((c) => c.startsWith('text-')),
+        badgeVariants({ tone }),
+        quiet && ['border-transparent bg-transparent px-0', toneText(tone)],
+        iconOnly && 'size-6 justify-center px-0 py-0',
         className,
       )}
     >
-      <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-      <span className="truncate">{label}</span>
+      <Icon aria-hidden="true" />
+      <span className={iconOnly ? 'sr-only' : 'truncate'}>{label}</span>
     </span>
   );
 }
@@ -85,12 +77,12 @@ export function isSeverity(v: unknown): v is Severity {
   return typeof v === 'string' && (SEVERITIES as readonly string[]).includes(v);
 }
 
-export function SeverityBadge({ value, quiet, className }: { value: string; quiet?: boolean; className?: string }) {
+export function SeverityBadge({ value, quiet, iconOnly, className }: { value: string; quiet?: boolean; iconOnly?: boolean; className?: string }) {
   if (!isSeverity(value)) {
-    return <Pill tone="neutral" icon={CircleHelp} label={`Severity: ${humanize(value)}`} quiet={quiet} className={className} />;
+    return <Pill tone="neutral" icon={CircleHelp} label={`Severity: ${humanize(value)}`} quiet={quiet} iconOnly={iconOnly} className={className} />;
   }
   const m = severityMeta[value];
-  return <Pill tone={value} icon={m.icon} label={m.label} title={`Severity: ${m.label}`} quiet={quiet} className={className} />;
+  return <Pill tone={value} icon={m.icon} label={m.label} title={`Severity: ${m.label}`} quiet={quiet} iconOnly={iconOnly} className={className} />;
 }
 
 export function severityLabel(value: string): string {

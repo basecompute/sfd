@@ -7,22 +7,41 @@ import { describeError, ApiError } from '@/api/errors';
 import * as S from '@/api/schemas';
 import { useAcceptSession } from '@/app/auth';
 import { useDocumentTitle } from '@/app/title';
+import { BrandLockup, BrandWordmark } from '@/components/brand';
 import { Field } from '@/components/form';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { safeReturnPath } from '@/lib/url';
 
-export function AuthFrame({ title, children }: { title: string; children: React.ReactNode }) {
+/**
+ * The signed-out frame, after shadcn/ui's authentication example: a brand panel on the left (wide
+ * screens), the form centred on a solid colour on the right. The panel is solid Ink (#08090b) in
+ * both themes, so the White wordmark (19.9:1), the Lime product name (18.5:1) and the line beneath
+ * (#f1eadc, 16.6:1) are all far above AAA's 7:1.
+ */
+export function AuthFrame({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
-    <main id="main" className="flex min-h-screen items-start justify-center bg-bg px-4 pt-[12vh]">
-      <div className="w-full max-w-sm">
-        <div className="mb-5 flex items-center gap-2">
-          <img src="/favicon.svg" alt="" width={28} height={28} />
-          <span className="text-base font-semibold">Superfluid Defence</span>
+    <main id="main" className="grid min-h-screen auth-surface lg:grid-cols-2">
+      <div className="hidden flex-col justify-between p-10 text-[#f1eadc] auth-panel lg:flex">
+        <div className="flex items-center gap-3">
+          <img src="/favicon.svg" alt="" width={32} height={32} className="size-8 rounded-lg" />
+          <BrandWordmark className="h-4 w-auto text-white" />
         </div>
-        <div className="rounded-lg border border-border bg-surface p-5">
-          <h1 className="mb-4 text-lg font-semibold">{title}</h1>
+        <div className="max-w-md space-y-3">
+          <p className="text-3xl leading-tight font-semibold tracking-tight text-[#e8ffbd]">Superfluid Defence</p>
+          <p className="text-base leading-relaxed text-[#f1eadc]">What needs attention now, and how much of the environment is actually being watched.</p>
+        </div>
+      </div>
+      <div className="flex items-center justify-center px-4 py-12 sm:px-8">
+        <div className="w-full max-w-[22rem]">
+          <div className="mb-8 flex items-center justify-center gap-2.5 lg:hidden">
+            <BrandLockup />
+          </div>
+          <div className="mb-6 text-center">
+            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+            {description ? <p className="mt-2 text-sm text-fg-muted">{description}</p> : null}
+          </div>
           {children}
         </div>
       </div>
@@ -67,7 +86,7 @@ export function SignInPage() {
   };
 
   return (
-    <AuthFrame title="Sign in">
+    <AuthFrame title="Sign in" description="Enter your username and password to continue.">
       {search.reason === 'expired' ? (
         <Alert tone="warn" className="mb-4" role="status">
           <Info aria-hidden="true" />
@@ -79,7 +98,7 @@ export function SignInPage() {
           <span>You are signed out.</span>
         </Alert>
       ) : null}
-      <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3" noValidate>
+      <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4" noValidate>
         <Field label="Username">
           {(p) => <Input {...p} autoComplete="username" autoFocus value={username} onChange={(e) => setUsername(e.target.value)} required />}
         </Field>
@@ -94,7 +113,7 @@ export function SignInPage() {
             <span>{error}</span>
           </Alert>
         ) : null}
-        <Button type="submit" disabled={busy || !username || !password} className="mt-1">
+        <Button type="submit" disabled={busy || !username || !password} className="mt-1 w-full">
           <LogIn aria-hidden="true" /> {busy ? 'Signing in…' : 'Sign in'}
         </Button>
       </form>

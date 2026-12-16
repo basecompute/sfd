@@ -1,4 +1,5 @@
 /** Accessible, bounded charts. */
+import { Table as TableIcon } from 'lucide-react';
 import * as React from 'react';
 import { useTheme } from '@/app/theme';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
@@ -19,6 +20,8 @@ export type ChartProps = {
   height?: number;
   className?: string;
   formatCategory?: (c: string) => string;
+  /** Keep the summary sentence for screen readers only (the card around the chart already says it). */
+  summaryHidden?: boolean;
 };
 
 function cssVar(name: string): string {
@@ -43,6 +46,7 @@ export function Chart({
   height = 220,
   className,
   formatCategory,
+  summaryHidden = false,
 }: ChartProps) {
   const ref = React.useRef<HTMLDivElement>(null);
   const [showTable, setShowTable] = React.useState(false);
@@ -83,39 +87,79 @@ export function Chart({
     const apply = () => {
       const chart = chartRef.current;
       if (!chart) return;
-      const fg = cssVar('--fg-muted');
-      const grid = cssVar('--border');
+      const muted = cssVar('--fg-muted');
+      const subtle = cssVar('--fg-subtle');
+      const border = cssVar('--border');
+      const split = cssVar('--divider');
+      const surface = cssVar('--surface');
+      const hover = cssVar('--surface-2');
+      const strong = cssVar('--fg');
       const palette = ['--chart-1', '--chart-2', '--chart-3', '--chart-4', '--chart-5'].map(cssVar);
       const fmt = formatCategory ?? ((c: string) => c);
+      const stacked = kind === 'stacked-bar';
+      const legend = series.length > 1;
+      // After shadcn/ui's charts: the legend above the plot, quiet dashed grid lines, no axis lines,
+      // bars with rounded tops (only the top segment of a stack is rounded) and a tooltip that lists
+      // only the series with a value.
+      const topOf = categories.map((_, i) => {
+        for (let j = series.length - 1; j >= 0; j--) if ((series[j]?.values[i] ?? 0) > 0) return j;
+        return -1;
+      });
+      const full = categoryLabels ?? categories.map(fmt);
       chart.setOption(
         {
           animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-          textStyle: { fontFamily: 'system-ui, sans-serif', color: fg },
+          textStyle: { fontFamily: 'system-ui, sans-serif', color: muted, fontSize: 12 },
           color: palette,
-          grid: { left: 44, right: 12, top: series.length > 1 ? 30 : 12, bottom: 28 },
-          legend: series.length > 1 ? { top: 0, textStyle: { color: fg }, icon: 'roundRect', itemWidth: 10, itemHeight: 10 } : undefined,
-          tooltip: { trigger: 'axis', renderMode: 'richText', confine: true },
+          grid: { left: 0, right: 4, top: legend ? 40 : 8, bottom: 0, containLabel: true },
+          legend: legend ? { top: 0, left: 0, textStyle: { color: muted, fontSize: 12 }, icon: 'roundRect', itemWidth: 10, itemHeight: 10, itemGap: 18, inactiveColor: border } : undefined,
+          tooltip: {
+            trigger: 'axis',
+            renderMode: 'richText',
+            confine: true,
+            backgroundColor: surface,
+            borderColor: border,
+            borderWidth: 1,
+            borderRadius: 8,
+            padding: [10, 12],
+            shadowBlur: 16,
+            shadowColor: 'rgba(0,0,0,0.12)',
+            shadowOffsetY: 4,
+            textStyle: { color: strong, fontSize: 12, lineHeight: 20 },
+            axisPointer: { type: 'shadow', shadowStyle: { color: hover, opacity: 0.7 } },
+            formatter: (raw: unknown) => {
+              const params = (Array.isArray(raw) ? raw : [raw]) as { dataIndex: number; seriesName: string; value: unknown; marker: string }[];
+              const i = params[0]?.dataIndex ?? 0;
+              const rows = params.filter((p) => typeof p.value === 'number' && p.value > 0);
+              const total = rows.reduce((n, p) => n + (p.value as number), 0);
+              const lines = rows.map((p) => `${p.marker}${p.seriesName}   ${String(p.value)}`);
+              return [full[i] ?? '', ...(lines.length ? lines : ['None']), ...(stacked && rows.length > 1 ? [`Total   ${String(total)}`] : [])].join('\n');
+            },
+          },
           xAxis: {
             type: 'category',
             data: categories.map(fmt),
-            axisLine: { lineStyle: { color: grid } },
-            axisLabel: { color: fg, hideOverlap: true },
+            axisLine: { show: false },
             axisTick: { show: false },
+            axisLabel: { color: subtle, fontSize: 11, hideOverlap: true, margin: 14 },
           },
           yAxis: {
             type: 'value',
             minInterval: 1,
-            axisLabel: { color: fg },
-            splitLine: { lineStyle: { color: grid } },
+            splitNumber: 4,
+            axisLabel: { color: subtle, fontSize: 11, margin: 12 },
+            splitLine: { lineStyle: { color: split, type: [4, 4] } },
           },
           series: series.map((s, i) => ({
             name: s.name,
             type: kind === 'line' ? 'line' : 'bar',
-            stack: kind === 'stacked-bar' ? 'total' : undefined,
-            data: s.values,
+            stack: stacked ? 'total' : undefined,
+            data: kind === 'line' ? s.values : s.values.map((v, k) => ({ value: v, itemStyle: { borderRadius: !stacked || topOf[k] === i ? [4, 4, 0, 0] : 0 } })),
             showSymbol: false,
             smooth: false,
-            barMaxWidth: 18,
+            barMaxWidth: 16,
+            barCategoryGap: '20%',
+            emphasis: { disabled: true },
             itemStyle: { color: resolveColor(s.color) ?? palette[i % palette.length] },
             lineStyle: { width: 2 },
           })),
@@ -126,12 +170,12 @@ export function Chart({
     apply();
     el.addEventListener('sfd-chart-ready', apply);
     return () => el.removeEventListener('sfd-chart-ready', apply);
-  }, [kind, categories, series, resolved, formatCategory]);
+  }, [kind, categories, categoryLabels, series, resolved, formatCategory]);
 
   const labels = categoryLabels ?? categories.map(formatCategory ?? ((c) => c));
   return (
     <figure className={cn('m-0 min-w-0', className)}>
-      <figcaption className="mb-1 text-xs text-fg-muted">{summary}</figcaption>
+      <figcaption className={summaryHidden ? 'sr-only' : 'mb-3 text-xs text-fg-muted'}>{summary}</figcaption>
       {failed ? (
         <p className="text-xs text-fg-subtle">The chart could not be drawn; the data table below has the same values.</p>
       ) : (
@@ -139,14 +183,15 @@ export function Chart({
       )}
       <button
         type="button"
-        className="mt-1 text-xs text-link underline"
+        className="mt-3 inline-flex items-center gap-1.5 rounded-md text-xs text-fg-muted hover:text-fg"
         aria-expanded={showTable || failed}
         aria-controls={tableId}
         onClick={() => setShowTable((v) => !v)}
       >
+        <TableIcon aria-hidden="true" className="size-3.5" />
         {showTable ? 'Hide data table' : 'Show data table'}
       </button>
-      <div id={tableId} hidden={!(showTable || failed)} className="mt-1">
+      <div id={tableId} hidden={!(showTable || failed)} className="mt-2">
         <Table>
           <caption className="sr-only">{title}</caption>
           <THead>

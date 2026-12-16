@@ -5,6 +5,7 @@ import { HOSTILE } from '@/test/hostile';
 import { hasSuspiciousCharacters, neutralize } from '@/lib/text';
 import { safeExternalUrl, safeReturnPath } from '@/lib/url';
 import { LongText, SafeLink, SafeText } from './safe-text';
+import { initials } from './ui/avatar';
 
 declare global {
   interface Window {
@@ -83,6 +84,21 @@ describe('SafeText', () => {
   it('renders objects as JSON text', () => {
     const { container } = render(<SafeText value={{ a: '<b>x</b>' }} />);
     expect(container.querySelector('b')).toBeNull();
+  });
+});
+
+describe('avatar initials', () => {
+  it('keeps ordinary names as before', () => {
+    expect(initials('alice')).toBe('AL');
+    expect(initials('alice.smith')).toBe('AS');
+    expect(initials('')).toBe('?');
+  });
+
+  it('drops hidden and direction-changing characters and never splits a character', () => {
+    expect(initials('\u202Eadmin')).toBe('AD');
+    expect(initials('\u200B\u200Bbob')).toBe('BO');
+    expect(initials('\u202E\u200B')).toBe('?');
+    expect(initials('😀x')).toBe('😀X');
   });
 });
 

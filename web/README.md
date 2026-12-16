@@ -100,7 +100,7 @@ any lazy chunk 200 KiB (ECharts, loaded only by the overview), total 650 KiB.
 - `src/live` SSE client (`stream.ts`: reconnect/backoff, `Last-Event-ID` resume, sequence
   de-duplication, `reset`, heartbeat watchdog), query invalidation, polling fallback
 - `src/app` shell, routing (TanStack Router, code-split pages), auth/roles/capabilities, theme, shortcuts
-- `src/components` design system (shadcn/ui-derived primitives in `ui/`, indicators, safe text, data regions, charts)
+- `src/components` design system (shadcn/ui-derived primitives in `ui/`, MIT, see `THIRD_PARTY_NOTICES.md`; indicators, safe text, data regions, charts)
 - `src/features` findings actions and stable ordering, coverage, configuration changes, pack display metadata
 - `src/pages` one module per page
 
@@ -114,9 +114,9 @@ the destination visible. Pack display metadata is validated and used as plain da
 
 ## Keyboard
 
-`?` shortcuts · `/` search · `g` then `o f c v k e s p i n l r` go to a page (`g a`: approvals queue) · inbox: `j`/`k` (or arrows)
+`?` shortcuts · `/` search · `[` collapse the sidebar · `g` then `o f c v k e s p i n l r` go to a page (`g a`: approvals queue) · inbox: `j`/`k` (or arrows)
 move, `Page Up`/`Page Down` move ten, `Home`/`End`, `Enter`/`o` open, `a` acknowledge, `r` resolve, `u` reopen, `f` false positive and `s`
-suppress (both confirm), `n` show new findings · detail: `a r u`, `Esc` back.
+suppress (both confirm), `n` show new findings · detail: `a r u`, each shown on its button, `Esc` back.
 
 ## Investigations and inference
 

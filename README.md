@@ -89,4 +89,8 @@ indicator feeds.
 
 ## Licence
 
-Apache-2.0. See `LICENSE`.
+Apache-2.0. See `LICENSE`. Third-party code in the dashboard is listed, with its licences, in
+`web/THIRD_PARTY_NOTICES.md`.
+
+The Base Compute name and logo are trademarks of Base Compute and are not covered by the
+licence. If you distribute a modified version, remove them or replace them with your own.

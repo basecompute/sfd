@@ -712,12 +712,12 @@ function KeyValueEditor({ id, value, secret, onChange }: { id: string; value: Ob
             spellCheck={false}
             autoComplete="off"
           />
-          <button type="button" className="text-xs underline" onClick={() => commit(rows.filter((_, j) => j !== i))} aria-label={`Remove entry ${String(i + 1)}`}>
+          <button type="button" className="link-text text-xs" onClick={() => commit(rows.filter((_, j) => j !== i))} aria-label={`Remove entry ${String(i + 1)}`}>
             Remove
           </button>
         </div>
       ))}
-      <button type="button" className="self-start text-xs underline" onClick={() => setRows([...rows, ['', '']])}>
+      <button type="button" className="link-text self-start text-xs" onClick={() => setRows([...rows, ['', '']])}>
         Add an entry
       </button>
       {secret ? <p className="text-xs text-fg-subtle">Values are secret references such as secret://vault/path; plaintext secrets are rejected.</p> : null}

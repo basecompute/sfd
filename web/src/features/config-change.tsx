@@ -19,7 +19,7 @@ export function DiffList({ changes }: { changes: S.ConfigDiffEntry[] }) {
   return (
     <ul className="space-y-1.5 text-sm">
       {changes.map((c, i) => (
-        <li key={i} className="rounded border border-border px-2 py-1.5">
+        <li key={i} className="rounded-md border border-border px-2 py-1.5">
           <div className="flex flex-wrap items-baseline gap-2">
             <span
               className={
@@ -206,10 +206,10 @@ export function ConfigChangeDialog({
       dismissible={!busy}
       title={title}
       description={summary}
-      className="w-[min(44rem,calc(100vw-2rem))]"
+      size="lg"
       footer={
         <>
-          <Button variant="outline" onClick={onClose} disabled={busy}>
+          <Button variant="secondary" onClick={onClose} disabled={busy} data-autofocus="">
             Cancel
           </Button>
           <Button onClick={() => void apply()} disabled={busy || !valid || conflict || (widening.length > 0 && !confirmWiden)}>

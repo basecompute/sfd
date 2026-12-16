@@ -28,6 +28,22 @@ export function formatAbsolute(value: string | number | Date | null | undefined)
   return d ? absFmt.format(d) : '—';
 }
 
+const shortFmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+
+/** "16 Dec, 10:18": for ranges, where seconds and the year are noise. */
+export function formatShort(value: string | number | Date | null | undefined): string {
+  const d = parseTime(value);
+  return d ? shortFmt.format(d) : '—';
+}
+
+const dayFmt = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: '2-digit' });
+
+/** "17 Dec 2026": the day alone, for a cell that puts the clock time on a second line. */
+export function formatDay(value: string | number | Date | null | undefined): string {
+  const d = parseTime(value);
+  return d ? dayFmt.format(d) : '—';
+}
+
 export function formatClock(value: string | number | Date | null | undefined): string {
   const d = parseTime(value);
   return d ? timeFmt.format(d) : '—';

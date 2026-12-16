@@ -12,6 +12,8 @@ export type DialogProps = {
   children?: React.ReactNode;
   footer?: React.ReactNode;
   className?: string;
+  /** md (34rem) for a question or a short form; lg (48rem) for a diff, a long form or a reference list. */
+  size?: 'md' | 'lg';
   dismissible?: boolean;
   role?: 'dialog' | 'alertdialog';
 };
@@ -24,6 +26,7 @@ export function Dialog({
   children,
   footer,
   className,
+  size = 'md',
   dismissible = true,
   role = 'dialog',
 }: DialogProps) {
@@ -67,7 +70,8 @@ export function Dialog({
         if (dismissible) onClose();
       }}
       className={cn(
-        'm-auto w-[min(34rem,calc(100vw-2rem))] max-h-[calc(100vh-4rem)] overflow-auto rounded-lg border border-border bg-surface p-0 text-fg shadow-xl',
+        'm-auto max-h-[calc(100vh-4rem)] overflow-auto rounded-lg border border-border bg-surface p-0 text-fg shadow-xl',
+        size === 'lg' ? 'w-[min(48rem,calc(100vw-2rem))]' : 'w-[min(34rem,calc(100vw-2rem))]',
         className,
       )}
     >
