@@ -22,6 +22,11 @@ export function hasSuspiciousCharacters(value: string): boolean {
   return SUSPICIOUS_TEST.test(value);
 }
 
+/** Drops the characters that `neutralize` would mark, for places too small to show a marker (avatar initials). */
+export function stripSuspicious(value: string): string {
+  return value.replace(SUSPICIOUS, '');
+}
+
 /** Replaces bidi controls, invisible characters and control characters with visible markers. */
 export function neutralize(value: string, options: { singleLine?: boolean } = {}): string {
   let out = value.replace(SUSPICIOUS, marker);

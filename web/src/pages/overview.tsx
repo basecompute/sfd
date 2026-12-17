@@ -1,8 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { HealthProblems } from '@/features/health-problems';
-import { DemoInferenceNote } from '@/features/demo';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { CircleAlert, Radar, ShieldQuestion } from 'lucide-react';
+import { Activity, Blocks, CalendarDays, CircleAlert, CircleCheck, Clock, Database, Grid3x3, OctagonAlert, Radar, ScanSearch, Send, ShieldQuestion, TriangleAlert } from 'lucide-react';
 import * as React from 'react';
 import { overview } from '@/api/queries';
 import type * as S from '@/api/schemas';
@@ -10,21 +9,27 @@ import { useDocumentTitle } from '@/app/title';
 import { Chart } from '@/components/charts/chart';
 import { DataRegion, FreshnessStamp } from '@/components/data-region';
 import { HealthBadge, Pill, SEVERITIES, SeverityBadge, severityLabel, statusLabel } from '@/components/indicators';
-import { PageHeader, Stat } from '@/components/page';
+import { PageHeader, PageStatus, pageHeaderWithStatus, Stat, SectionLabel } from '@/components/page';
 import { SafeText } from '@/components/safe-text';
 import { Alert } from '@/components/ui/alert';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Label, Select } from '@/components/ui/input';
+import { AccordionItem } from '@/components/ui/accordion';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardAction, CardContent, CardDescription, CardHead, CardHeader, CardTitle } from '@/components/ui/card';
+import { FilterSelect } from '@/components/ui/filter-select';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
-import { FindingList } from '@/features/findings/components';
+import { CompactFindingList } from '@/features/findings/components';
 import { CoverageStatusBadge, SourceModeBadge } from '@/features/coverage';
 import { estimate } from '@/features/investigations/shared';
 import { useDisplay } from '@/features/packs/display';
 import { humanize } from '@/lib/text';
-import { formatAbsolute, formatClock, formatDuration, formatRelative, TIME_RANGES, timeRangeStart, type TimeRangeValue } from '@/lib/time';
+import { formatAbsolute, formatClock, formatDuration, formatIso, formatRelative, formatShort, TIME_RANGES, timeRangeStart, type TimeRangeValue } from '@/lib/time';
 import { useNow } from '@/lib/use-now';
+import { cn } from '@/lib/utils';
+import { buttonVariants } from '@/components/ui/button';
 
 const ACTIVE = ['open', 'acknowledged', 'investigating'];
+/** Runtime states that open the Runtime health item by default. */
+const RUNTIME_TROUBLE = ['degraded', 'failed', 'failing', 'down', 'error', 'unhealthy'];
 const STATUS_COLUMNS = ['open', 'acknowledged', 'investigating', 'resolved', 'suppressed', 'false_positive'];
 
 export function OverviewPage() {
@@ -43,48 +48,67 @@ export function OverviewPage() {
 
   return (
     <>
-      <PageHeader
-        title="Overview"
-        description="What needs attention now, and how much of the environment is actually being watched."
+      <PageHeader title="Overview" className={pageHeaderWithStatus} />
+      <PageStatus
         actions={
-          <div className="flex flex-wrap items-end gap-2">
-            <div className="flex flex-col gap-0.5">
-              <Label htmlFor="ov-range">Time range</Label>
-              <Select
-                id="ov-range"
-                value={range}
-                onChange={(e) => void navigate({ search: (s) => ({ ...s, range: e.target.value }) })}
-              >
-                {TIME_RANGES.map((r) => (
-                  <option key={r.value} value={r.value}>
-                    {r.label}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <Label htmlFor="ov-pack">Pack</Label>
-              <Select
-                id="ov-pack"
-                value={search.pack ?? ''}
-                onChange={(e) => void navigate({ search: (s) => ({ ...s, pack: e.target.value || undefined }) })}
-              >
-                <option value="">All packs</option>
-                {(q.data?.packs ?? []).map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {display.packLabel(p.id)}
-                  </option>
-                ))}
-                {search.pack && !(q.data?.packs ?? []).some((p) => p.id === search.pack) ? <option value={search.pack}>{search.pack}</option> : null}
-              </Select>
-            </div>
-          </div>
+          <>
+            <FilterSelect
+              id="ov-range"
+              label="Time range"
+              icon={CalendarDays}
+              value={range}
+              onChange={(v) => void navigate({ search: (s) => ({ ...s, range: v }) })}
+              options={TIME_RANGES.map((r) => ({ value: r.value, label: r.label }))}
+            />
+            <FilterSelect
+              id="ov-pack"
+              label="Pack"
+              icon={Blocks}
+              value={search.pack ?? ''}
+              onChange={(v) => void navigate({ search: (s) => ({ ...s, pack: v || undefined }) })}
+              options={[
+                { value: '', label: 'All packs' },
+                ...(q.data?.packs ?? []).map((p) => ({ value: p.id, label: display.packLabel(p.id) })),
+                ...(search.pack && !(q.data?.packs ?? []).some((p) => p.id === search.pack) ? [{ value: search.pack, label: search.pack }] : []),
+              ]}
+            />
+          </>
         }
-      />
+      >
+        {q.data ? <UpdatedLine data={q.data} dataUpdatedAt={q.dataUpdatedAt} /> : null}
+      </PageStatus>
       <DataRegion query={q} label="Overview" hideFreshness>
-        {(data) => <OverviewBody data={data} dataUpdatedAt={q.dataUpdatedAt} />}
+        {(data) => <OverviewBody data={data} />}
       </DataRegion>
     </>
+  );
+}
+
+/** One quiet "updated" status line, not three stamps and a paragraph. */
+function UpdatedLine({ data, dataUpdatedAt }: { data: S.Overview; dataUpdatedAt: number }) {
+  const now = useNow();
+  const display = useDisplay();
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle">
+      <Clock aria-hidden="true" className="size-3" />
+      <span>
+        Updated{' '}
+        <time dateTime={formatIso(data.generated_at)} title={`Computed ${formatAbsolute(data.generated_at)}; fetched ${formatAbsolute(dataUpdatedAt)}`}>
+          {formatRelative(data.generated_at, now)}
+        </time>
+      </span>
+      <span aria-hidden="true">·</span>
+      <span>
+        <span className="sr-only">Range </span>
+        {formatShort(data.from)} – {formatShort(data.to)}
+        {data.pack ? ` · ${display.packLabel(data.pack)}` : ''}
+      </span>
+      <span aria-hidden="true">·</span>
+      <span data-testid="synthetic-excluded">
+        <span aria-hidden="true">Excludes test findings</span>
+        <span className="sr-only">Test findings from the end-to-end check are not counted here (the server leaves them out).</span>
+      </span>
+    </p>
   );
 }
 
@@ -92,7 +116,7 @@ function sum(c: S.SeverityCounts): number {
   return c.info + c.low + c.medium + c.high + c.critical;
 }
 
-function OverviewBody({ data, dataUpdatedAt }: { data: S.Overview; dataUpdatedAt: number }) {
+function OverviewBody({ data }: { data: S.Overview }) {
   const openTotal = sum(data.open_by_severity);
   const urgent = data.open_by_severity.high + data.open_by_severity.critical;
   const staleSources = data.sources.filter((s) => s.stale);
@@ -100,20 +124,10 @@ function OverviewBody({ data, dataUpdatedAt }: { data: S.Overview; dataUpdatedAt
   const blindGaps = data.coverage_gaps.filter((g) => g.status === 'blind');
   const nothingOpen = openTotal === 0;
   const coverageUnknown = !data.coverage_as_of;
+  const activeTotal = data.status_counts.filter((c) => ACTIVE.includes(c.status)).reduce((n, c) => n + c.count, 0);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-subtle">
-        <FreshnessStamp at={data.generated_at} label="Computed" />
-        <FreshnessStamp at={dataUpdatedAt} label="Fetched" />
-        <span>
-          Range {formatAbsolute(data.from)} to {formatAbsolute(data.to)}
-          {data.pack ? ` · pack ${data.pack}` : ''}
-        </span>
-      </div>
-      <p className="text-xs text-fg-subtle" data-testid="synthetic-excluded">
-        Test findings from the end-to-end check are not counted here (the server leaves them out).
-      </p>
+    <div className="space-y-8">
       {data.counts_truncated ? (
         <Alert tone="warn">
           <CircleAlert aria-hidden="true" />
@@ -131,109 +145,191 @@ function OverviewBody({ data, dataUpdatedAt }: { data: S.Overview; dataUpdatedAt
         />
       ) : null}
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        <Stat label="Open findings" value={openTotal} hint="Open, acknowledged or investigating" />
-        <Stat label="High and critical open" value={urgent} tone={urgent > 0 ? 'danger' : undefined} hint={urgent > 0 ? 'Needs triage first' : 'None open'} />
-        <Stat
-          label="Coverage gaps"
-          value={coverageUnknown ? '—' : data.coverage_gaps.length}
-          tone={blindGaps.length > 0 || coverageUnknown ? 'warn' : undefined}
-          hint={coverageUnknown ? 'Coverage not computed yet' : `${String(blindGaps.length)} cannot run`}
-        />
-        <Stat
-          label="Sources"
-          value={data.sources.length}
-          tone={staleSources.length + failingSources.length > 0 ? 'warn' : undefined}
-          hint={`${String(staleSources.length)} stale · ${String(failingSources.length)} failing`}
-        />
-        <Stat
-          label="Failed deliveries"
-          value={data.delivery.dead_total}
-          tone={data.delivery.dead_total > 0 ? 'danger' : undefined}
-          hint={`${String(data.delivery.pending_total)} pending`}
-        />
-      </div>
-
-      <div className="grid items-start gap-4 xl:grid-cols-5">
-        <Card className="xl:col-span-3">
-          <CardHeader>
-            <CardTitle>Findings over time</CardTitle>
-            <span className="text-xs text-fg-subtle">Created per {formatDuration(data.bucket_seconds)}</span>
+      {/* The two hero components: what has been happening, and what just happened. */}
+      <div className="grid gap-4 xl:grid-cols-5">
+        <Card className="xl:col-span-3" data-testid="overview-hero-chart">
+          <CardHeader className="px-6 pt-6">
+            <div className="min-w-0">
+              <CardTitle className="text-base">Findings over time</CardTitle>
+              <CardDescription>
+                <span className="font-medium text-fg tabular-nums">{data.findings_over_time.reduce((n, b) => n + sum(b.counts), 0)}</span> created in the range · per {formatDuration(data.bucket_seconds)}, by severity
+              </CardDescription>
+            </div>
+            <CardAction>
+              <Badge tone="outline" size="md" className="font-normal text-fg">
+                <span className="font-semibold tabular-nums">{openTotal}</span> open
+              </Badge>
+              {urgent > 0 ? (
+                <Badge tone="danger" size="md" className="font-normal">
+                  <OctagonAlert aria-hidden="true" />
+                  <span className="font-semibold tabular-nums">{urgent}</span> high or critical
+                </Badge>
+              ) : null}
+            </CardAction>
           </CardHeader>
-          <CardContent>
-            <FindingsOverTime data={data} />
+          <CardContent className="px-6 pt-4 pb-6">
+            <FindingsOverTime data={data} height={300} />
           </CardContent>
         </Card>
-        <Card className="xl:col-span-2">
-          <CardHeader>
-            <CardTitle>Recent findings</CardTitle>
-            <Link to="/findings" className="text-xs">
-              Open the inbox
-            </Link>
-          </CardHeader>
-          <CardContent>
-            <FindingList findings={data.recent_findings} emptyText="No findings have been created yet." />
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Findings by severity and status</CardTitle>
-          <span className="text-xs text-fg-subtle">All time</span>
-        </CardHeader>
-        <CardContent>
-          <SeverityStatusMatrix data={data} />
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-4 xl:grid-cols-2">
-        {!nothingOpen ? (
-          <Card>
-            <CardHeader>
-              <CardTitle>Source freshness and lag</CardTitle>
-              <Link to="/sources" className="text-xs">
-                Sources
+        <Card className="flex flex-col xl:col-span-2" data-testid="overview-hero-recent">
+          <CardHeader className="px-6 pt-6">
+            <div className="min-w-0">
+              <CardTitle className="text-base">Recent findings</CardTitle>
+            </div>
+            <CardAction>
+              <Link to="/findings" className={cn(buttonVariants(), 'no-underline')}>
+                Open the inbox
               </Link>
-            </CardHeader>
-            <CardContent>
-              <SourceFreshnessTable sources={data.sources} />
-            </CardContent>
-          </Card>
-        ) : null}
-        {!nothingOpen ? (
-          <Card>
-            <CardHeader>
-              <CardTitle>Coverage gaps</CardTitle>
-              {data.coverage_as_of ? <FreshnessStamp at={data.coverage_as_of} label="As of" /> : null}
-            </CardHeader>
-            <CardContent>
-              <CoverageGaps data={data} />
-            </CardContent>
-          </Card>
-        ) : null}
-        <Card>
-          <CardHeader>
-            <CardTitle>Deliveries</CardTitle>
-            <Link to="/integrations" className="text-xs">
-              Integrations
-            </Link>
+            </CardAction>
           </CardHeader>
-          <CardContent>
-            <DeliveryHealth data={data} />
-          </CardContent>
+          {/* On wide screens the list scrolls inside the card, so the chart sets the row height. */}
+          <div className="relative min-h-0 flex-1 xl:min-h-72">
+            <div className="px-6 pt-2 pb-5 xl:absolute xl:inset-0 xl:overflow-y-auto">
+              <CompactFindingList findings={data.recent_findings} emptyText="No findings have been created yet." />
+            </div>
+          </div>
         </Card>
-        {data.investigations ? <InvestigationsCard inv={data.investigations} /> : null}
-        <Card>
-          <CardHeader>
-            <CardTitle>Runtime health</CardTitle>
-            <Link to="/runtime" className="text-xs">
-              Runtime
-            </Link>
-          </CardHeader>
-          <CardContent>
+      </div>
+
+      <section aria-labelledby="ov-glance" className="space-y-3">
+        <SectionLabel as="h2" id="ov-glance">
+          At a glance
+        </SectionLabel>
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
+          <Stat label="Open findings" value={openTotal} hint="Open, acknowledged or investigating" />
+          <Stat
+            label="High and critical open"
+            value={urgent}
+            tone={urgent > 0 ? 'danger' : undefined}
+            hint={urgent > 0 ? 'Needs triage first' : 'None open'}
+            badge={urgent > 0 ? <ToneBadge tone="danger" label="Triage" /> : <ToneBadge tone="ok" label="Clear" />}
+          />
+          <Stat
+            label="Coverage gaps"
+            value={coverageUnknown ? '—' : data.coverage_gaps.length}
+            tone={blindGaps.length > 0 || coverageUnknown ? 'warn' : undefined}
+            hint={coverageUnknown ? 'Coverage not computed yet' : `${String(blindGaps.length)} cannot run`}
+            badge={blindGaps.length > 0 || coverageUnknown ? <ToneBadge tone="warn" label="Check" /> : undefined}
+          />
+          <Stat
+            label="Sources"
+            value={data.sources.length}
+            tone={staleSources.length + failingSources.length > 0 ? 'warn' : undefined}
+            hint={`${String(staleSources.length)} stale · ${String(failingSources.length)} failing`}
+            badge={failingSources.length > 0 ? <ToneBadge tone="danger" label="Failing" /> : staleSources.length > 0 ? <ToneBadge tone="warn" label="Stale" /> : undefined}
+          />
+          <Stat
+            label="Failed deliveries"
+            value={data.delivery.dead_total}
+            tone={data.delivery.dead_total > 0 ? 'danger' : undefined}
+            hint={`${String(data.delivery.pending_total)} pending`}
+            badge={data.delivery.dead_total > 0 ? <ToneBadge tone="danger" label="Retry" /> : undefined}
+          />
+        </div>
+      </section>
+
+      <section aria-labelledby="ov-detail" className="space-y-3">
+        <SectionLabel as="h2" id="ov-detail">
+          Detail
+        </SectionLabel>
+        <Card className="divide-y divide-divider overflow-hidden">
+          <AccordionItem
+            storageKey="sfd.overview.matrix"
+            title="Findings by severity and status"
+            icon={Grid3x3}
+            summary={<span>{activeTotal} active · all time</span>}
+          >
+            <SeverityStatusMatrix data={data} />
+          </AccordionItem>
+          {!nothingOpen ? (
+            <AccordionItem
+              storageKey="sfd.overview.sources"
+              title="Source freshness and lag"
+              icon={Database}
+              defaultOpen={staleSources.length + failingSources.length > 0}
+              more={{ to: '/sources', label: 'Open Sources' }}
+              summary={
+                <>
+                  <span>
+                    {data.sources.length} {data.sources.length === 1 ? 'source' : 'sources'}
+                  </span>
+                  {failingSources.length ? <ToneBadge tone="danger" label={`${String(failingSources.length)} failing`} /> : null}
+                  {staleSources.length ? <ToneBadge tone="warn" label={`${String(staleSources.length)} stale`} /> : null}
+                </>
+              }
+            >
+              <SourceFreshnessTable sources={data.sources} />
+            </AccordionItem>
+          ) : null}
+          {!nothingOpen ? (
+            <AccordionItem
+              storageKey="sfd.overview.coverage"
+              title="Coverage gaps"
+              icon={Radar}
+              summary={
+                coverageUnknown ? (
+                  <ToneBadge tone="warn" label="Not computed" />
+                ) : (
+                  <>
+                    <span>
+                      {data.coverage_gaps.length} {data.coverage_gaps.length === 1 ? 'gap' : 'gaps'}
+                    </span>
+                    {blindGaps.length ? <ToneBadge tone="warn" label={`${String(blindGaps.length)} cannot run`} /> : null}
+                  </>
+                )
+              }
+            >
+              {data.coverage_as_of ? (
+                <p className="mb-2 text-xs text-fg-subtle">
+                  <FreshnessStamp at={data.coverage_as_of} label="As of" />
+                </p>
+              ) : null}
+              <CoverageGaps data={data} />
+            </AccordionItem>
+          ) : null}
+          <AccordionItem
+            storageKey="sfd.overview.deliveries"
+            title="Deliveries"
+            icon={Send}
+            defaultOpen={data.delivery.dead_total > 0}
+            more={{ to: '/integrations', label: 'Open Integrations' }}
+            summary={
+              <>
+                <span>{data.delivery.pending_total} pending</span>
+                {data.delivery.dead_total ? <ToneBadge tone="danger" label={`${String(data.delivery.dead_total)} failed`} /> : null}
+              </>
+            }
+          >
+            <DeliveryHealth data={data} />
+          </AccordionItem>
+          {data.investigations ? (
+            <AccordionItem
+              storageKey="sfd.overview.investigations"
+              title="Investigations"
+              icon={ScanSearch}
+              data-testid="overview-investigations"
+              more={{ to: '/investigations', label: 'Open Investigations' }}
+              summary={
+                <>
+                  <span>{Object.values(data.investigations.by_status).reduce((n, c) => n + c, 0)} total</span>
+                  {data.investigations.pending_approvals ? (
+                    <ToneBadge tone="warn" label={`${String(data.investigations.pending_approvals)} awaiting approval`} />
+                  ) : null}
+                </>
+              }
+            >
+              <InvestigationsBody inv={data.investigations} />
+            </AccordionItem>
+          ) : null}
+          <AccordionItem
+            storageKey="sfd.overview.runtime"
+            title="Runtime health"
+            icon={Activity}
+            defaultOpen={RUNTIME_TROUBLE.includes(data.runtime.status)}
+            more={{ to: '/runtime', label: 'Open Runtime' }}
+            summary={<HealthBadge value={data.runtime.status} />}
+          >
             <div className="flex flex-wrap items-center gap-2">
-              <HealthBadge value={data.runtime.status} />
               <FreshnessStamp at={data.runtime.taken_at} label="Checked" />
               {data.runtime.config_revision ? <span className="text-xs text-fg-muted">Configuration revision {data.runtime.config_revision}</span> : null}
             </div>
@@ -249,10 +345,21 @@ function OverviewBody({ data, dataUpdatedAt }: { data: S.Overview; dataUpdatedAt
                 Inference: <HealthBadge value={data.inference.state} /> · {data.inference.queued} queued
               </p>
             ) : null}
-          </CardContent>
+          </AccordionItem>
         </Card>
-      </div>
+      </section>
     </div>
+  );
+}
+
+/** A stat's badge: an icon and a word, so the tone is never carried by colour alone. */
+function ToneBadge({ tone, label }: { tone: 'danger' | 'warn' | 'ok'; label: string }) {
+  const Icon = tone === 'danger' ? OctagonAlert : tone === 'warn' ? TriangleAlert : CircleCheck;
+  return (
+    <Badge tone="outline">
+      <Icon aria-hidden="true" className={tone === 'danger' ? 'text-danger-fg' : tone === 'warn' ? 'text-warn-fg' : 'text-ok-fg'} />
+      {label}
+    </Badge>
   );
 }
 
@@ -272,12 +379,8 @@ function NoFindingsCoverage({
 }) {
   const problems = staleSources + failingSources + blind + (coverageUnknown ? 1 : 0) + (data.sources.length === 0 ? 1 : 0);
   return (
-    <Card className={problems ? 'border-warn-border' : undefined} data-testid="no-findings-coverage">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <ShieldQuestion aria-hidden="true" className="size-4" /> No open findings. That is not the same as safe.
-        </CardTitle>
-      </CardHeader>
+    <Card className={problems ? 'ring-1 ring-warn-border' : undefined} data-testid="no-findings-coverage">
+      <CardHead icon={ShieldQuestion} title="No open findings. That is not the same as safe." />
       <CardContent className="space-y-3">
         <p className="text-sm text-fg-muted">
           Findings can only come from telemetry that arrives and detectors that can run. Check what is being watched before
@@ -307,11 +410,11 @@ function NoFindingsCoverage({
         </ul>
         <div className="grid gap-4 xl:grid-cols-2">
           <section aria-label="Source freshness">
-            <h3 className="mb-1.5 text-xs font-semibold text-fg-muted uppercase">Source freshness and lag</h3>
+            <SectionLabel as="h3" className="mb-1.5">Source freshness and lag</SectionLabel>
             <SourceFreshnessTable sources={data.sources} />
           </section>
           <section aria-label="Coverage gaps">
-            <h3 className="mb-1.5 text-xs font-semibold text-fg-muted uppercase">Coverage gaps</h3>
+            <SectionLabel as="h3" className="mb-1.5">Coverage gaps</SectionLabel>
             <CoverageGaps data={data} />
           </section>
         </div>
@@ -320,7 +423,7 @@ function NoFindingsCoverage({
   );
 }
 
-function FindingsOverTime({ data }: { data: S.Overview }) {
+function FindingsOverTime({ data, height }: { data: S.Overview; height?: number }) {
   const buckets = data.findings_over_time;
   const categories = React.useMemo(() => buckets.map((b) => b.start), [buckets]);
   const series = React.useMemo(
@@ -365,6 +468,8 @@ function FindingsOverTime({ data }: { data: S.Overview }) {
         formatCategory={fmt}
         series={series}
         categoryHeader="Period start"
+        height={height}
+        summaryHidden
       />
     </>
   );
@@ -431,7 +536,7 @@ export function SourceFreshnessTable({ sources }: { sources: S.Overview['sources
   if (sources.length === 0) {
     return (
       <p className="text-sm text-fg-muted">
-        No sources are configured. Nothing is being monitored. <Link to="/getting-started">Connect a source</Link>.
+        No sources are configured. Nothing is being monitored. <Link to="/sources">Connect a source</Link>.
       </p>
     );
   }
@@ -547,20 +652,12 @@ function DeliveryHealth({ data }: { data: S.Overview }) {
   );
 }
 
-function InvestigationsCard({ inv }: { inv: NonNullable<S.Overview['investigations']> }) {
+function InvestigationsBody({ inv }: { inv: NonNullable<S.Overview['investigations']> }) {
   const spend = inv.hosted_spend_today_usd_micros;
   const limit = inv.hosted_limit_today_usd_micros;
   const util = limit && spend !== null && spend !== undefined ? spend / limit : 0;
   return (
-    <Card data-testid="overview-investigations">
-      <CardHeader>
-        <CardTitle>Investigations</CardTitle>
-        <Link to="/investigations" className="text-xs">
-          Investigations
-        </Link>
-      </CardHeader>
-      <CardContent className="space-y-2 text-sm">
-        <DemoInferenceNote />
+      <div className="space-y-2 text-sm">
         <p>
           {Object.entries(inv.by_status).map(([k, n]) => `${humanize(k)} ${String(n)}`).join(' · ') || 'None yet'}
         </p>
@@ -588,7 +685,6 @@ function InvestigationsCard({ inv }: { inv: NonNullable<S.Overview['investigatio
             Hosted spend today {estimate(spend)} of {estimate(limit ?? 0)} ({(util * 100).toFixed(1)} %).
           </p>
         ) : null}
-      </CardContent>
-    </Card>
+      </div>
   );
 }

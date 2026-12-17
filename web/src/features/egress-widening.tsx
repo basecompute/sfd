@@ -2,6 +2,7 @@
 import { ShieldAlert } from 'lucide-react';
 import { SafeText } from '@/components/safe-text';
 import { Checkbox } from '@/components/ui/input';
+import { alertStrong } from '@/components/ui/alert';
 import { humanize } from '@/lib/text';
 
 export type Widening = { kind: string; id: string; description: string };
@@ -58,7 +59,7 @@ export function wideningFromConflict(e: unknown): Widening[] | null {
 export function EgressWideningConfirm({ items, checked, onChange, testId = 'egress-widening' }: { items: Widening[]; checked: boolean; onChange: (v: boolean) => void; testId?: string }) {
   if (items.length === 0) return null;
   return (
-    <div className="rounded-md border-2 border-danger-border bg-danger-bg p-3 text-danger-fg" data-testid={testId}>
+    <div className={alertStrong} data-testid={testId}>
       <p className="flex items-center gap-2 font-semibold">
         <ShieldAlert aria-hidden="true" className="size-5" /> This change widens egress
       </p>

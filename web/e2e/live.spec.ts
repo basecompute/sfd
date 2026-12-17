@@ -75,7 +75,6 @@ test.describe('empty inbox', () => {
     await page.goto('/findings');
     await expect(page.getByText('No active findings.')).toBeVisible();
     const coverage = page.getByTestId('coverage-summary');
-    await expect(coverage).toContainText('An empty list is not an all-clear.');
     await expect(coverage).toContainText('1 detectors cannot run');
     await expect(coverage).toContainText('stale');
     await expect(page.getByText(/all clear|you're safe|nothing to worry/i)).toHaveCount(0);

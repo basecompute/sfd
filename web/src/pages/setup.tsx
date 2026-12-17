@@ -93,7 +93,7 @@ export function SetupPage() {
       );
       accept(session);
       client.setQueryData(qk.setup, { ...s, setup_complete: true });
-      void navigate({ to: '/getting-started', replace: true });
+      void navigate({ to: '/', replace: true });
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.code === 'setup_complete') {

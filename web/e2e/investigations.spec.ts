@@ -129,7 +129,6 @@ test.describe('inference', () => {
     await expect(hosted).toContainText('secret://vault/inference/hosted');
     await expect(page.locator('tr[data-provider="local"]')).toContainText('Local');
     await expect(page.locator('tr[data-provider="dc"]')).toContainText('Private datacentre');
-    await expect(page.getByText('Costs are estimates for control, not billing').first()).toBeVisible();
     await axe(page);
   });
 
@@ -137,6 +136,7 @@ test.describe('inference', () => {
     realOnly();
     await signIn(page, 'admin');
     await page.goto('/inference');
+    await page.locator('summary', { hasText: 'Egress policies' }).click();
     await page.locator('[data-policy="default"]').getByRole('button', { name: 'Allow external inference' }).click();
     const dialog = page.getByRole('alertdialog');
     await expect(dialog.getByTestId('inference-report')).toContainText('This change widens egress');
@@ -172,9 +172,9 @@ test.describe('inference', () => {
     realOnly();
     await signIn(page, 'operator');
     await page.goto('/inference');
-    await expect(page.getByRole('heading', { name: 'Usage' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Health' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Providers' })).toHaveCount(0);
+    await expect(page.locator('summary', { hasText: 'Usage' })).toBeVisible();
+    await expect(page.locator('summary', { hasText: 'Health' })).toBeVisible();
+    await expect(page.locator('summary', { hasText: 'Providers' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Allow external inference/ })).toHaveCount(0);
     const { ctx, csrf } = await apiAs(upstream, 'operator');
     const res = await ctx.put('/v1/inference/policies/default', { data: { definition: { allow_external: false }, dry_run: true }, headers: { 'X-CSRF-Token': csrf } });
@@ -225,6 +225,7 @@ test('usage: unpriced calls show as not priced, priced ones as estimates, never 
   await page.getByRole('button', { name: 'Sign out' }).click();
   await signIn(page, 'operator');
   await page.goto('/inference');
+  await page.locator('summary', { hasText: 'Usage' }).click();
   const usage = page.getByRole('table').filter({ hasText: 'Estimated cost' });
   await expect(usage.locator('tbody tr').filter({ hasText: /^local/ }).locator('[data-cost]')).toContainText('not priced');
   await expect(usage.locator('tbody tr').filter({ hasText: /^dc/ }).locator('[data-cost]')).toContainText('(estimate)');

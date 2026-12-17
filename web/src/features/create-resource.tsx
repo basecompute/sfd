@@ -273,13 +273,13 @@ export function CreateResourceDialog({
       dismissible={!busy}
       title={edit ? `Edit output ${edit.id}` : `Add a ${label}`}
       description={`Fill in the ${label}'s configuration. Validate it first; nothing changes until you apply it.`}
-      className="w-[min(50rem,calc(100vw-2rem))]"
+      size="lg"
       footer={
         <>
-          <Button variant="outline" onClick={onClose} disabled={busy}>
+          <Button variant="secondary" onClick={onClose} disabled={busy} data-autofocus="">
             Cancel
           </Button>
-          <Button variant="outline" onClick={() => void send(true)} disabled={busy}>
+          <Button variant="secondary" onClick={() => void send(true)} disabled={busy}>
             Validate
           </Button>
           <Button onClick={() => void send(false)} disabled={busy || !report?.valid || stale || (needsAck && !acked) || (widening.length > 0 && !confirmWiden)}>
@@ -294,6 +294,7 @@ export function CreateResourceDialog({
             <Label htmlFor="res-type">Type</Label>
             <Select
               id="res-type"
+              data-autofocus=""
               value={typeId}
               disabled={items.length === 0}
               onChange={(e) => {

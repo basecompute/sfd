@@ -1,7 +1,7 @@
 /** Approvals queue: escalations waiting for a human decision. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { ArrowLeft, Check, Inbox, ShieldQuestion, X } from 'lucide-react';
+import { Check, Inbox, ShieldQuestion, X } from 'lucide-react';
 import * as React from 'react';
 import { api, call, newIdempotencyKey } from '@/api/client';
 import { ApiError, describeError } from '@/api/errors';
@@ -13,14 +13,17 @@ import { useDocumentTitle } from '@/app/title';
 import { toast } from '@/app/toast';
 import { DataRegion, EmptyState } from '@/components/data-region';
 import { ClassificationBadge, SeverityBadge } from '@/components/indicators';
+import { BackLink } from '@/components/back-link';
 import { NotAvailable, PageHeader } from '@/components/page';
 import { SafeText } from '@/components/safe-text';
 import { Alert } from '@/components/ui/alert';
+import { cardSurface } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { codes, estimate, HostedFlag, ModelText, TrustZoneBadge } from '@/features/investigations/shared';
 import { formatAbsolute } from '@/lib/time';
+import { cn } from '@/lib/utils';
 import { humanize, txt } from '@/lib/text';
 
 export function ApprovalsPage() {
@@ -41,12 +44,9 @@ export function ApprovalsPage() {
   const canTry = !refused && access.can('approve_escalations');
   return (
     <>
-      <Link to="/investigations" className="mb-2 inline-flex items-center gap-1 text-sm">
-        <ArrowLeft aria-hidden="true" className="size-4" /> Investigations
-      </Link>
+      <BackLink to="/investigations" className="mb-4">Investigations</BackLink>
       <PageHeader
         title="Approvals"
-        description="Requests for deeper analysis that policy says a person must approve. Approving gives permission to try: the runtime re-checks policy, egress, provider status and budget when it dispatches."
       />
       {refused || !access.can('approve_escalations') ? (
         <Alert tone="neutral" className="mb-3" data-testid="cannot-decide">
@@ -66,7 +66,7 @@ export function ApprovalsPage() {
         {(d) => (
           <ul className="space-y-3" data-testid="approvals">
             {d.items.map((a) => (
-              <li key={a.escalation_id} className="rounded-lg border border-border bg-surface p-3" aria-label={`Approval ${a.escalation_id}`}>
+              <li key={a.escalation_id} className={cn(cardSurface, 'px-5 py-4')} aria-label={`Approval ${a.escalation_id}`}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0 space-y-1">
                     <p className="flex flex-wrap items-center gap-2 text-sm">
@@ -99,10 +99,10 @@ export function ApprovalsPage() {
                   </div>
                   {canTry ? (
                     <div className="flex gap-2">
-                      <Button size="sm" onClick={() => setDeciding({ item: a, approve: true })} aria-label={`Approve ${a.escalation_id}`}>
+                      <Button onClick={() => setDeciding({ item: a, approve: true })} aria-label={`Approve ${a.escalation_id}`}>
                         <Check aria-hidden="true" /> Approve
                       </Button>
-                      <Button size="sm" variant="destructive" onClick={() => setDeciding({ item: a, approve: false })} aria-label={`Reject ${a.escalation_id}`}>
+                      <Button variant="secondary" onClick={() => setDeciding({ item: a, approve: false })} aria-label={`Reject ${a.escalation_id}`}>
                         <X aria-hidden="true" /> Reject
                       </Button>
                     </div>
@@ -197,7 +197,7 @@ function DecisionDialog({
       description={a ? `${humanize(a.requested_capability)} for investigation ${a.investigation_id}` : undefined}
       footer={
         <>
-          <Button variant="outline" onClick={onClose} data-autofocus="">
+          <Button variant="secondary" onClick={onClose} data-autofocus="">
             Cancel
           </Button>
           <Button variant={pending?.approve ? 'default' : 'destructive'} disabled={decide.isPending || !a} onClick={() => a && pending && decide.mutate({ id: a.escalation_id, approve: pending.approve })}>

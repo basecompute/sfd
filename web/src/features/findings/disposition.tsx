@@ -11,7 +11,7 @@ import { toast } from '@/app/toast';
 import { Pill, type Tone } from '@/components/indicators';
 import { SafeText } from '@/components/safe-text';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHead } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
 import { humanize, neutralize } from '@/lib/text';
 import { formatAbsolute } from '@/lib/time';
@@ -214,12 +214,11 @@ export function DispositionPanel({ finding, canOperate, showInvestigationLink }:
   const inv = d.recommended_by.investigation_id;
   return (
     <Card data-testid="disposition" data-state={state} aria-labelledby="disposition-h">
-      <CardHeader>
-        <CardTitle id="disposition-h" className="flex flex-wrap items-center gap-2">
-          Likely-benign disposition <DispositionBadge disposition={d} />
-        </CardTitle>
-        <PriorityBadge priority={finding.priority} always />
-      </CardHeader>
+      <CardHead
+        id="disposition-h"
+        title={<>Likely-benign disposition <DispositionBadge disposition={d} /></>}
+        action={<PriorityBadge priority={finding.priority} always />}
+      />
       <CardContent className="space-y-2 text-sm">
         <p data-testid="disposition-consequence">
           {state === 'unconfirmed' ? (
@@ -275,11 +274,11 @@ export function DispositionPanel({ finding, canOperate, showInvestigationLink }:
         {state === 'cleared' ? null : canOperate ? (
           <div className="flex flex-wrap items-center gap-2 pt-1">
             {state === 'unconfirmed' ? (
-              <Button size="sm" onClick={() => setAsk('confirm_disposition')} disabled={mutation.isPending}>
+              <Button onClick={() => setAsk('confirm_disposition')} disabled={mutation.isPending}>
                 Confirm likely benign
               </Button>
             ) : null}
-            <Button size="sm" variant="outline" onClick={() => setAsk('clear_disposition')} disabled={mutation.isPending}>
+            <Button variant="secondary" onClick={() => setAsk('clear_disposition')} disabled={mutation.isPending}>
               Clear the mark
             </Button>
             {mutation.isPending ? (
@@ -302,7 +301,7 @@ export function DispositionPanel({ finding, canOperate, showInvestigationLink }:
         footer={
           ask ? (
             <>
-              <Button variant="outline" onClick={() => setAsk(null)} data-autofocus="">
+              <Button variant="secondary" onClick={() => setAsk(null)} data-autofocus="">
                 Cancel
               </Button>
               <Button

@@ -37,7 +37,7 @@ export function SafeText({
       {truncated && expandable ? (
         <button
           type="button"
-          className="ml-1 text-xs text-link underline"
+          className="ml-1 link-text text-xs"
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -88,14 +88,14 @@ export function LongText({
       {truncated || raw.length > 200 ? (
         <div className="mt-1 flex flex-wrap gap-3 text-xs">
           {truncated ? (
-            <button type="button" className="text-link underline" onClick={() => setExpanded(true)}>
+            <button type="button" className="link-text" onClick={() => setExpanded(true)}>
               Show full value ({formatSize(raw.length)})
             </button>
           ) : null}
           {typeof navigator !== 'undefined' && navigator.clipboard ? (
             <button
               type="button"
-              className="text-link underline"
+              className="link-text"
               onClick={() => {
                 void navigator.clipboard.writeText(raw).then(
                   () => setCopied(true),

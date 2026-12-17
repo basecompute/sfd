@@ -1,6 +1,6 @@
 /** Testing an inference provider (synthetic input only). */
 import { useMutation } from '@tanstack/react-query';
-import { CheckCircle2, FlaskConical, KeyRound, TriangleAlert, XCircle } from 'lucide-react';
+import { CheckCircle2, CircleAlert, FlaskConical, KeyRound, TriangleAlert, XCircle } from 'lucide-react';
 import * as React from 'react';
 import { api, call } from '@/api/client';
 import { describeError } from '@/api/errors';
@@ -80,7 +80,7 @@ export function ProviderTestDialog({ provider, savedDefinition, onClose }: { pro
       description="Synthetic input only: no finding or telemetry is sent."
       footer={
         <>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             Close
           </Button>
           <Button onClick={() => run.mutate()} disabled={run.isPending || !endpoint.trim()}>
@@ -92,7 +92,7 @@ export function ProviderTestDialog({ provider, savedDefinition, onClose }: { pro
       <div className="space-y-3 text-sm">
         <div className="flex flex-col gap-1">
           <Label htmlFor="provider-test-endpoint">Endpoint</Label>
-          <Input id="provider-test-endpoint" className="font-mono" value={endpoint} onChange={(e) => { setEndpoint(e.target.value); setSendCredential(false); }} spellCheck={false} />
+          <Input id="provider-test-endpoint" data-autofocus="" className="font-mono" value={endpoint} onChange={(e) => { setEndpoint(e.target.value); setSendCredential(false); }} spellCheck={false} />
           <span className="text-xs text-fg-muted">Change it to try a different address before saving it. The saved configuration is not changed.</span>
         </div>
         {proposed && provider.credential_ref ? (
@@ -125,6 +125,7 @@ export function ProviderTestDialog({ provider, savedDefinition, onClose }: { pro
         ) : null}
         {run.isError ? (
           <Alert tone="danger" role="alert">
+            <CircleAlert aria-hidden="true" />
             <span>{describeError(run.error).message}</span>
           </Alert>
         ) : null}

@@ -1,10 +1,9 @@
 import { ApiError } from '@/api/errors';
 import { NotFoundOrNoAccess } from '@/app/route-states';
 import { costText } from '@/features/investigations/cost';
-import { DemoInferenceNote } from '@/features/demo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
-import { ArrowLeft, CircleAlert, Eye, Layers, ListOrdered, Octagon, Telescope } from 'lucide-react';
+import { CircleAlert, Crosshair, Eye, Gauge, Layers, ListOrdered, Octagon, Puzzle, Scale, Telescope } from 'lucide-react';
 import * as React from 'react';
 import { api, call, newIdempotencyKey } from '@/api/client';
 import { describeError } from '@/api/errors';
@@ -16,11 +15,12 @@ import { useDocumentTitle } from '@/app/title';
 import { toast } from '@/app/toast';
 import { DataRegion } from '@/components/data-region';
 import { AnalysisBadge, analysisNeedsWarning, ClassificationBadge, Pill, severityLabel } from '@/components/indicators';
-import { PageHeader, Properties } from '@/components/page';
+import { BackLink } from '@/components/back-link';
+import { PageHeader, Properties, SectionLabel } from '@/components/page';
 import { SafeText } from '@/components/safe-text';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHead, nestedPanel } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { EntityLink } from '@/features/findings/components';
@@ -29,6 +29,7 @@ import { SwarmCard } from '@/features/investigations/swarm';
 import { codes, estimate, HostedFlag, incompleteReasonText, InvestigationStatusBadge, ModelText, TrustZoneBadge, waitingReasonText } from '@/features/investigations/shared';
 import { formatAbsolute, formatDuration } from '@/lib/time';
 import { humanize, txt } from '@/lib/text';
+import { cn } from '@/lib/utils';
 
 const FINISHED = new Set(['completed', 'failed', 'cancelled', 'budget_exhausted']);
 
@@ -38,9 +39,7 @@ export function InvestigationDetailPage() {
   const q = useQuery(investigation(investigationId));
   return (
     <>
-      <Link to="/investigations" className="mb-2 inline-flex items-center gap-1 text-sm">
-        <ArrowLeft aria-hidden="true" className="size-4" /> Investigations
-      </Link>
+      <BackLink to="/investigations" className="mb-4">Investigations</BackLink>
       {q.error instanceof ApiError && q.error.kind === 'not_found' ? (
         <NotFoundOrNoAccess />
       ) : (
@@ -165,12 +164,12 @@ function InvestigationView({ d }: { d: S.InvestigationDetail }) {
           access.can('request_deeper_analysis') || access.can('start_investigations') ? (
             <>
               {!finished && access.can('request_deeper_analysis') ? (
-                <Button variant="outline" onClick={() => deeper.mutate()} disabled={deeper.isPending}>
+                <Button variant="secondary" onClick={() => deeper.mutate()} disabled={deeper.isPending}>
                   <Telescope aria-hidden="true" /> Request deeper analysis
                 </Button>
               ) : null}
               {!finished && access.can('start_investigations') ? (
-                <Button variant="destructive" onClick={() => setConfirmCancel(true)} disabled={cancel.isPending}>
+                <Button variant="secondary" onClick={() => setConfirmCancel(true)} disabled={cancel.isPending}>
                   Cancel investigation
                 </Button>
               ) : null}
@@ -179,7 +178,6 @@ function InvestigationView({ d }: { d: S.InvestigationDetail }) {
         }
       />
       <OutcomeBanner d={d} />
-      <DemoInferenceNote />
       {gate ? (
         <Alert tone={gate.result === 'denied' || gate.result === 'refused' ? 'danger' : gate.result === 'approval_required' || gate.result === 'queued' ? 'warn' : 'ok'} role="status" data-testid="gate-result">
           <Layers aria-hidden="true" />
@@ -192,9 +190,7 @@ function InvestigationView({ d }: { d: S.InvestigationDetail }) {
       ) : null}
       <div className="grid gap-4 xl:grid-cols-2">
         <Card>
-          <CardHeader>
-            <CardTitle>What it covers</CardTitle>
-          </CardHeader>
+          <CardHead icon={Crosshair} title="What it covers" />
           <CardContent className="space-y-3">
             <Properties
               items={[
@@ -223,10 +219,7 @@ function InvestigationView({ d }: { d: S.InvestigationDetail }) {
           </CardContent>
         </Card>
         <Card>
-          <CardHeader>
-            <CardTitle>Budget and usage</CardTitle>
-            <span className="text-xs text-fg-muted">Costs are estimates for control, not billing</span>
-          </CardHeader>
+          <CardHead icon={Gauge} title="Budget and usage" />
           <CardContent>
             <BudgetTable budget={inv.budget} />
           </CardContent>
@@ -234,10 +227,10 @@ function InvestigationView({ d }: { d: S.InvestigationDetail }) {
       </div>
       {d.assessments.length ? (
         <Card>
-          <CardHeader>
-            <CardTitle>Model assessments</CardTitle>
-            <span className="text-xs text-fg-muted">Recorded, never applied as a resolution: a dismissal does not close or lower the finding</span>
-          </CardHeader>
+          <CardHead
+            icon={Scale}
+            title="Model assessments"
+          />
           <CardContent className="space-y-3">
             {d.assessments.map((a, i) => (
               <section key={i} aria-label={`Assessment ${txt(i + 1)}`} className="space-y-1.5" data-testid="assessment">
@@ -259,12 +252,10 @@ function InvestigationView({ d }: { d: S.InvestigationDetail }) {
       <Contributions items={d.contributions} findingId={d.finding_id ?? null} />
       <StageHistory stages={d.stages} />
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-1.5">
-            <ListOrdered aria-hidden="true" className="size-4" /> Steps
-          </CardTitle>
-          <span className="text-xs text-fg-muted">Auditable steps: tools, model calls and waits (no prompts or model reasoning are stored)</span>
-        </CardHeader>
+        <CardHead
+          icon={ListOrdered}
+          title="Steps"
+        />
         <CardContent>
           {inv.step_records.length === 0 ? (
             <p className="text-sm text-fg-muted">No steps recorded yet.</p>
@@ -324,7 +315,7 @@ function InvestigationView({ d }: { d: S.InvestigationDetail }) {
         title="Cancel this investigation?"
         footer={
           <>
-            <Button variant="outline" onClick={() => setConfirmCancel(false)} data-autofocus="">
+            <Button variant="secondary" onClick={() => setConfirmCancel(false)} data-autofocus="">
               Keep it running
             </Button>
             <Button
@@ -363,19 +354,14 @@ export function assessmentKind(kind: string): string {
 export function StageHistory({ stages }: { stages: S.StageView[] }) {
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-1.5">
-          <Layers aria-hidden="true" className="size-4" /> Stage history
-        </CardTitle>
-        <span className="text-xs text-fg-muted">Each request for deeper analysis, the decision and what it used</span>
-      </CardHeader>
+      <CardHead icon={Layers} title="Stage history" />
       <CardContent>
         {stages.length === 0 ? (
           <p className="text-sm text-fg-muted">No escalations: the analysis stayed at its first stage.</p>
         ) : (
           <ol className="space-y-3" data-testid="stage-history">
             {stages.map((s) => (
-              <li key={s.escalation_id} className="rounded-md border border-border p-3">
+              <li key={s.escalation_id} className={nestedPanel}>
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <strong className="font-semibold">
                     {humanize(s.from_stage)} → {s.selected_stage ? humanize(s.selected_stage) : 'next stage'}
@@ -443,9 +429,9 @@ function ClaimList({ title, claims, c, kind, findingId }: { title: string; claim
   if (claims.length === 0) return null;
   return (
     <section aria-label={title} data-claims={kind}>
-      <h4 className="text-xs font-semibold text-fg-muted">
+      <SectionLabel as="h4">
         {title} ({claims.length})
-      </h4>
+      </SectionLabel>
       <ul className="mt-1 space-y-1.5">
         {claims.map((x, i) => (
           <li key={i} className="space-y-0.5">
@@ -484,15 +470,15 @@ function Contributions({ items, findingId }: { items: S.StageContribution[]; fin
   if (items.length === 0) return null;
   return (
     <Card data-testid="contributions">
-      <CardHeader>
-        <CardTitle>What each stage contributed</CardTitle>
-        <span className="text-xs text-fg-muted">The applied draft of each stage, as the finding records it; model-written text is unverified</span>
-      </CardHeader>
+      <CardHead
+        icon={Puzzle}
+        title="What each stage contributed"
+      />
       <CardContent className="space-y-4">
         {items.map((c, i) => {
           const sevChanged = c.severity_proposed && c.severity_applied && c.severity_proposed !== c.severity_applied;
           return (
-            <section key={i} aria-label={`${humanize(c.stage)} stage contribution`} className="space-y-2 rounded-md border border-border p-3" data-testid="contribution" data-withheld={c.withheld ? '' : undefined}>
+            <section key={i} aria-label={`${humanize(c.stage)} stage contribution`} className={cn(nestedPanel, 'space-y-2')} data-testid="contribution" data-withheld={c.withheld ? '' : undefined}>
               <p className="flex flex-wrap items-center gap-2 text-sm">
                 <strong className="font-semibold">{humanize(c.stage)} stage</strong>
                 <span className="text-xs text-fg-muted">
@@ -527,7 +513,7 @@ function Contributions({ items, findingId }: { items: S.StageContribution[]; fin
                 <>
                   {c.uncertainty ? (
                     <div>
-                      <h4 className="text-xs font-semibold text-fg-muted">Uncertainty stated</h4>
+                      <SectionLabel as="h4">Uncertainty stated</SectionLabel>
                       <ModelText text={c.uncertainty} withheld={null} classification={c.classification} label="Model-written, unverified" />
                     </div>
                   ) : null}
@@ -536,7 +522,7 @@ function Contributions({ items, findingId }: { items: S.StageContribution[]; fin
                   <ClaimList title="Hypotheses added" claims={c.hypotheses_added} c={c} kind="added" findingId={findingId} />
                   {c.recommended_actions_kept.length ? (
                     <section aria-label="Recommended actions kept">
-                      <h4 className="text-xs font-semibold text-fg-muted">Recommended actions kept ({c.recommended_actions_kept.length})</h4>
+                      <SectionLabel as="h4">Recommended actions kept ({c.recommended_actions_kept.length})</SectionLabel>
                       <ul className="mt-1 space-y-1">
                         {c.recommended_actions_kept.map((a, j) => (
                           <li key={j}>
@@ -550,7 +536,7 @@ function Contributions({ items, findingId }: { items: S.StageContribution[]; fin
               )}
               {c.adjustments.length ? (
                 <section aria-label="Adjusted by the host" data-testid="contribution-adjustments">
-                  <h4 className="text-xs font-semibold text-fg-muted">Adjusted by the host ({c.adjustments.length})</h4>
+                  <SectionLabel as="h4">Adjusted by the host ({c.adjustments.length})</SectionLabel>
                   <ul className="mt-1 list-disc pl-4 text-xs">
                     {c.adjustments.map((x, j) => (
                       <li key={j}>
@@ -562,7 +548,7 @@ function Contributions({ items, findingId }: { items: S.StageContribution[]; fin
               ) : null}
               {c.dropped.length ? (
                 <section aria-label="Dropped" data-testid="contribution-dropped">
-                  <h4 className="text-xs font-semibold text-fg-muted">Dropped by the runtime ({c.dropped.length})</h4>
+                  <SectionLabel as="h4">Dropped by the runtime ({c.dropped.length})</SectionLabel>
                   <ul className="mt-1 list-disc pl-4 text-xs">
                     {c.dropped.map((x, j) => (
                       <li key={j}>

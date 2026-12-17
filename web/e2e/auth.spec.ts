@@ -18,10 +18,7 @@ test.describe('first-run setup', () => {
     await page.getByLabel('Confirm password').fill('a much longer passphrase');
     await page.getByRole('button', { name: /Create administrator/ }).click();
 
-    await expect(page.getByRole('heading', { name: 'Setup checklist' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Connect a source/ })).toBeVisible();
-    await expect(page.getByText('Not done').first()).toBeVisible();
-    await expect(page.getByText('Not yet available in this build').first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/sign-in/);
@@ -51,7 +48,7 @@ test.describe('setup token', () => {
     await shot(page, 'setup-with-token');
     await page.getByLabel('Setup token').fill('setup-token-123');
     await page.getByRole('button', { name: /Create administrator/ }).click();
-    await expect(page.getByRole('heading', { name: 'Setup checklist' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
   });
 });
 

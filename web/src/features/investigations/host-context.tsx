@@ -1,12 +1,14 @@
 import { Link } from '@tanstack/react-router';
+import { SectionLabel } from '@/components/page';
 import { BookOpen, CircleCheck, CircleMinus, CircleX } from 'lucide-react';
 import type * as S from '@/api/schemas';
 import { Pill } from '@/components/indicators';
 import { SafeText } from '@/components/safe-text';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHead, nestedPanel } from '@/components/ui/card';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { humanize } from '@/lib/text';
 import { formatAbsolute } from '@/lib/time';
+import { cn } from '@/lib/utils';
 
 const KNOWLEDGE_TOOLS: Record<string, string> = {
   knowledge_lookup: 'Knowledge lookup',
@@ -40,19 +42,17 @@ export function HostContext({ d }: { d: S.InvestigationDetail }) {
   if (d.dispositions.length === 0 && steps.length === 0) return null;
   return (
     <Card data-testid="host-context">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-1.5">
-          <BookOpen aria-hidden="true" className="size-4" /> Host facts and knowledge
-        </CardTitle>
-        <span className="text-xs text-fg-muted">What the host recorded; the packet a model was sent is never returned by the API</span>
-      </CardHeader>
+      <CardHead
+        icon={BookOpen}
+        title="Host facts and knowledge"
+      />
       <CardContent className="space-y-4">
         {d.dispositions.length ? (
           <section aria-label="Likely-benign recommendations" className="space-y-2">
-            <h3 className="text-xs font-semibold text-fg-muted">Likely-benign recommendations ({d.dispositions.length})</h3>
+            <SectionLabel as="h3">Likely-benign recommendations ({d.dispositions.length})</SectionLabel>
             <ul className="space-y-2">
               {d.dispositions.map((o, i) => (
-                <li key={i} className="rounded-md border border-border p-3 text-sm" data-testid="disposition-outcome" data-honoured={o.honoured ? 'true' : 'false'}>
+                <li key={i} className={cn(nestedPanel, 'text-sm')} data-testid="disposition-outcome" data-honoured={o.honoured ? 'true' : 'false'}>
                   <p className="flex flex-wrap items-center gap-2">
                     <Pill tone={o.honoured ? 'ok' : o.recommended ? 'warn' : 'neutral'} icon={o.honoured ? CircleCheck : o.recommended ? CircleX : CircleMinus} label={dispositionOutcomeText(o)} />
                     <span className="text-xs text-fg-muted">
@@ -100,7 +100,7 @@ export function HostContext({ d }: { d: S.InvestigationDetail }) {
         ) : null}
         {steps.length ? (
           <section aria-label="Knowledge lookups" className="space-y-1.5" data-testid="knowledge-steps">
-            <h3 className="text-xs font-semibold text-fg-muted">Knowledge lookups ({steps.length})</h3>
+            <SectionLabel as="h3">Knowledge lookups ({steps.length})</SectionLabel>
             <ul className="space-y-1 text-sm">
               {steps.map((s) => (
                 <li key={s.seq}>

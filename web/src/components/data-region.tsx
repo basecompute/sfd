@@ -28,6 +28,21 @@ export function FreshnessStamp({ at, label = 'Updated', className }: { at: numbe
   );
 }
 
+/**
+ * A region's "Updated …" stamp, with a spinner while it refreshes. DataRegion shows it above its
+ * content; a page whose filter bar sits right above the region can hide that (hideFreshness) and
+ * place this in the bar instead, so the controls and the status share one row.
+ */
+export function RegionFreshness({ query, className }: { query: Pick<UseQueryResult, 'data' | 'isFetching' | 'dataUpdatedAt'>; className?: string }) {
+  if (query.data === undefined) return null;
+  return (
+    <span className={cn('inline-flex items-center gap-1.5', className)} data-freshness="">
+      {query.isFetching ? <RefreshCw aria-hidden="true" className="size-3 animate-spin text-fg-subtle motion-reduce:animate-none" /> : null}
+      <FreshnessStamp at={query.dataUpdatedAt} />
+    </span>
+  );
+}
+
 type QueryLike<T> = Pick<
   UseQueryResult<T>,
   'data' | 'error' | 'isPending' | 'isError' | 'isFetching' | 'dataUpdatedAt' | 'refetch'
@@ -89,7 +104,7 @@ export function DataRegion<T>({
             <div>
               <strong className="font-semibold">Refresh failed.</strong> Showing data from{' '}
               {formatAbsolute(query.dataUpdatedAt)}. {describeError(query.error).message}{' '}
-              <Button variant="link" size="sm" className="h-auto" onClick={() => void query.refetch()}>
+              <Button variant="link" className="h-auto" onClick={() => void query.refetch()}>
                 Retry
               </Button>
             </div>
@@ -122,14 +137,7 @@ export function DataRegion<T>({
       {!hideFreshness || toolbar ? (
         <div className="mb-2 flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
           {toolbar}
-          {!hideFreshness && query.data !== undefined ? (
-            <span className="inline-flex items-center gap-1.5" data-freshness="">
-              {query.isFetching ? (
-                <RefreshCw aria-hidden="true" className="size-3 animate-spin text-fg-subtle motion-reduce:animate-none" />
-              ) : null}
-              <FreshnessStamp at={query.dataUpdatedAt} />
-            </span>
-          ) : null}
+          {!hideFreshness ? <RegionFreshness query={query} /> : null}
         </div>
       ) : null}
       {showStale ? <StaleNotice dataUpdatedAt={query.dataUpdatedAt} /> : null}
@@ -163,7 +171,7 @@ export function ErrorPanel({ error, onRetry, what }: { error: unknown; onRetry?:
         <p className="mt-0.5">{d.message}</p>
         {d.detail ? <p className="mt-0.5 text-xs opacity-90">{d.detail}</p> : null}
         {onRetry && d.retryable ? (
-          <Button variant="outline" size="sm" className="mt-2" onClick={onRetry}>
+          <Button variant="secondary" className="mt-2" onClick={onRetry}>
             <RefreshCw aria-hidden="true" /> Try again
           </Button>
         ) : null}
@@ -172,20 +180,37 @@ export function ErrorPanel({ error, onRetry, what }: { error: unknown; onRetry?:
   );
 }
 
-/** An empty state that tells the operator what it means and what to do next. */
+/**
+ * An empty state that tells the operator what it means and what to do next.
+ *
+ * The boxed form is for a list a page stands on (the inbox, incidents, tokens). Inside a card, pass
+ * `inline`: the card is already the box, so the state is a plain muted line, as every other empty
+ * section in a card is.
+ */
 export function EmptyState({
   icon: Icon,
   title,
   children,
   action,
+  inline,
 }: {
   icon?: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' }>;
   title: string;
   children?: React.ReactNode;
   action?: React.ReactNode;
+  inline?: boolean;
 }) {
+  if (inline) {
+    return (
+      <div className="space-y-1 text-sm text-fg-muted">
+        <p>{title}</p>
+        {children ? <div>{children}</div> : null}
+        {action ? <div className="pt-1">{action}</div> : null}
+      </div>
+    );
+  }
   return (
-    <div className="flex flex-col items-start gap-1.5 rounded-md border border-dashed border-border-strong px-4 py-5">
+    <div className="flex flex-col items-start gap-1.5 rounded-lg bg-surface-2 px-4 py-5">
       <p className="flex items-center gap-2 font-medium">
         {Icon ? <Icon aria-hidden="true" className="size-4 text-fg-subtle" /> : null}
         {title}

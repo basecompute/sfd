@@ -25,7 +25,10 @@ test.describe('hostile content', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('<img src=x onerror=');
     expect(await main.locator('script, iframe, img:not([src="/favicon.svg"]), b').count()).toBe(0);
     await expect(main.locator('a[href^="javascript:"]')).toHaveCount(0);
+    // The javascript: URL is an external incident's link, folded away until opened.
+    await page.locator('summary', { hasText: 'External incidents' }).click();
     await expect(page.getByText('(not a web link; not opened)').first()).toBeVisible();
+    await page.locator('summary', { hasText: 'Related entities' }).click();
     await expect(page.getByRole('link', { name: /host_042⟨U\+200B⟩/ }).first()).toBeVisible();
     const summary = page.getByLabel('Summary');
     expect((await summary.textContent())!.length).toBeLessThan(5000);
@@ -62,7 +65,7 @@ test('evidence containing markup is shown as text', async ({ page }) => {
 test('runs under the strict CSP across every page without violations', async ({ page }) => {
   // The guard fixture fails the test on any CSP report or in-page violation event.
   await signIn(page, 'admin');
-  const pages = ['/', '/findings', `/findings/${SEED.network}`, `/findings/${SEED.compute}`, '/entities', `/entities/${SEED.entity[0]}/${SEED.entity[1]}`, '/sources', `/sources/${SEED.source}`, '/packs', `/packs/${SEED.pack}`, '/integrations', '/runtime', '/settings/users', '/settings/tokens', '/settings/configuration', '/settings/audit', '/account', '/getting-started'];
+  const pages = ['/', '/findings', `/findings/${SEED.network}`, `/findings/${SEED.compute}`, '/entities', `/entities/${SEED.entity[0]}/${SEED.entity[1]}`, '/sources', `/sources/${SEED.source}`, '/packs', `/packs/${SEED.pack}`, '/integrations', '/runtime', '/settings/users', '/settings/tokens', '/settings/configuration', '/settings/audit', '/account'];
   if (BACKEND === 'mock') pages.push('/monitors/inference-throughput-degradation');
   if (BACKEND === 'real') pages.push('/investigations', '/investigations/approvals', '/inference');
   for (const path of pages) {

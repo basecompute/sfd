@@ -39,11 +39,13 @@ test.describe('likely-benign disposition, priority and incidents', () => {
     await page.goto('/findings?disposition=none&priority=normal');
     await expect(page.locator('tr[data-finding-id]')).toHaveCount(total - 3);
     await page.goto('/findings');
+    await page.getByRole('button', { name: /^Filter/ }).click();
     await page.getByRole('button', { name: /^Likely benign:/ }).click();
     await page.getByRole('checkbox', { name: 'Confirmed by an operator' }).check();
     await expect(page).toHaveURL(/disposition=.*confirmed/);
     await expect(page.locator('tr[data-finding-id]')).toHaveCount(1);
     await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: /^Filter/ }).click();
     await page.getByRole('button', { name: /^Priority:/ }).click();
     await page.getByRole('checkbox', { name: 'Normal' }).check();
     await expect(page.getByText('No findings match these filters.')).toBeVisible();
@@ -496,6 +498,7 @@ test.describe('knowledge and case memory', () => {
         }
         await page.goto('/findings');
         for (const label of ['Likely benign', 'Priority']) {
+          await page.getByRole('button', { name: /^Filter/ }).click();
           await page.getByRole('button', { name: new RegExp(`^${label}:`) }).click();
           for (const p of await clippedControls(page)) problems.push(`popover ${label}: ${p}`);
           await page.keyboard.press('Escape');
@@ -557,6 +560,8 @@ test('an operator adds and removes an environment fact; feedback gives the findi
 
   await page.goto(`/findings/${SEED.compute}`);
   await expect(page.getByTestId('finding-case')).toContainText('No case is recorded for this finding yet.');
+  // Feedback is folded away in the side panel until it is opened.
+  await page.locator('summary', { hasText: 'Feedback' }).click();
   await page.getByRole('radio', { name: /True positive/ }).check();
   await page.getByRole('button', { name: /Record feedback|Submit feedback|Send feedback/ }).click();
   await expect(page.getByTestId('finding-case').getByTestId('case-review')).toContainText('Operator verdict: true positive');

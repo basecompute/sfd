@@ -1,19 +1,19 @@
 /** Audit log (hash-chained) with chain verification. */
 import { useInfiniteQuery, useMutation } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { ShieldCheck, ShieldX } from 'lucide-react';
+import { ListFilter, ShieldCheck, ShieldX } from 'lucide-react';
 import * as React from 'react';
 import { api, call } from '@/api/client';
 import { audit } from '@/api/queries';
 import * as S from '@/api/schemas';
 import { useDocumentTitle } from '@/app/title';
-import { DataRegion, ErrorPanel } from '@/components/data-region';
-import { PageHeader } from '@/components/page';
+import { DataRegion, ErrorPanel, RegionFreshness } from '@/components/data-region';
+import { PageHeader, PageStatus, pageHeaderWithStatus } from '@/components/page';
 import { LongText, SafeText } from '@/components/safe-text';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Input, Label } from '@/components/ui/input';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
+import { FilterInput, ResetButton, Toolbar, ToolbarRow, ToolbarSearch } from '@/components/ui/toolbar';
 import { formatAbsolute } from '@/lib/time';
 
 export function AuditPage() {
@@ -32,15 +32,16 @@ export function AuditPage() {
   const verify = useMutation({ mutationFn: () => call(api.GET('/v1/audit/verify'), S.AuditVerification) });
   return (
     <>
-      <PageHeader
-        title="Audit log"
-        description="Append-only record of configuration changes, finding revisions, deliveries, feedback and access changes. Each record includes the hash of its predecessor."
+      <PageHeader title="Audit log" className={pageHeaderWithStatus} />
+      <PageStatus
         actions={
-          <Button variant="outline" onClick={() => verify.mutate()} disabled={verify.isPending}>
+          <Button variant="secondary" onClick={() => verify.mutate()} disabled={verify.isPending}>
             <ShieldCheck aria-hidden="true" /> {verify.isPending ? 'Verifying…' : 'Verify chain'}
           </Button>
         }
-      />
+      >
+        <RegionFreshness query={q} />
+      </PageStatus>
       <div role="status" aria-live="polite">
         {verify.data ? (
           verify.data.intact ? (
@@ -62,33 +63,50 @@ export function AuditPage() {
         ) : null}
       </div>
       {verify.isError ? <ErrorPanel error={verify.error} what="the verification result" onRetry={() => verify.mutate()} /> : null}
-      <form
-        role="search"
-        aria-label="Filter audit records"
-        className="mb-3 flex flex-wrap items-end gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void navigate({ search: { actor: actor.trim() || undefined, action: action.trim() || undefined, target: target.trim() || undefined } });
-        }}
+      {/* The same two-row bar as the lists: search, then the filters. */}
+      <Toolbar
+        label="Filter audit records"
+        className="flex-col items-stretch"
+        onSubmit={() => void navigate({ search: { actor: actor.trim() || undefined, action: action.trim() || undefined, target: target.trim() || undefined } })}
       >
-        <div className="flex flex-col gap-0.5">
-          <Label htmlFor="a-actor">Actor (exact)</Label>
-          <Input id="a-actor" value={actor} onChange={(e) => setActor(e.target.value)} placeholder="user:usr_…" className="w-56" />
-        </div>
-        <div className="flex flex-col gap-0.5">
-          <Label htmlFor="a-action">Action prefix</Label>
-          <Input id="a-action" value={action} onChange={(e) => setAction(e.target.value)} placeholder="config." className="w-48" />
-        </div>
-        <div className="flex flex-col gap-0.5">
-          <Label htmlFor="a-target">Target (exact)</Label>
-          <Input id="a-target" data-page-search="" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="finding/fnd_…" title="The exact target, e.g. finding/fnd_123" className="w-56" />
-        </div>
-        <Button type="submit">Filter</Button>
-      </form>
-      <DataRegion query={q} label="Audit records" isEmpty={() => items.length === 0 && !q.hasNextPage} empty={<p className="text-sm text-fg-muted">No audit records match.</p>}>
+        <ToolbarRow>
+          <ToolbarSearch
+            id="a-target"
+            label="Target (exact)"
+            placeholder="Search by target, e.g. finding/fnd_…"
+            data-page-search=""
+            value={target}
+            onChange={(e) => setTarget(e.target.value)}
+            title="The exact target, e.g. finding/fnd_123"
+            className="sm:w-80 lg:w-80"
+          />
+        </ToolbarRow>
+        <ToolbarRow className="flex-nowrap items-start">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            <FilterInput id="a-actor" label="Actor" value={actor} onChange={(e) => setActor(e.target.value)} placeholder="user:usr_…" title="The exact actor, e.g. user:usr_123" inputClassName="w-36" />
+            <FilterInput id="a-action" label="Action" value={action} onChange={(e) => setAction(e.target.value)} placeholder="config." title="An action prefix, e.g. config." inputClassName="w-28" />
+            <Button type="submit" variant="secondary" icon={ListFilter}>
+              Apply
+            </Button>
+          </div>
+          {search.actor || search.action || search.target ? (
+            <ResetButton
+              onClick={() => {
+                setActor('');
+                setAction('');
+                setTarget('');
+                void navigate({ search: {} });
+              }}
+            >
+              Clear filters
+            </ResetButton>
+          ) : null}
+        </ToolbarRow>
+      </Toolbar>
+      <DataRegion query={q} label="Audit records" hideFreshness isEmpty={() => items.length === 0 && !q.hasNextPage} empty={<p className="text-sm text-fg-muted">No audit records match.</p>}>
         {() => (
           <>
-            <Table>
+            <Table framed>
               <caption className="sr-only">Audit records, newest first</caption>
               <THead>
                 <TR>
@@ -118,7 +136,7 @@ export function AuditPage() {
                       <details>
                         <summary className="cursor-pointer text-xs">Detail and hashes</summary>
                         <LongText value={r.detail} mono max={4000} />
-                        <p className="mt-1 font-mono text-[0.7rem] break-all text-fg-subtle">
+                        <p className="mt-1 font-mono text-2xs break-all text-fg-subtle">
                           prev {r.prev_hash}
                           <br />
                           hash {r.hash}
@@ -131,7 +149,7 @@ export function AuditPage() {
             </Table>
             {q.hasNextPage ? (
               <div className="mt-2 flex items-center gap-2">
-                <Button variant="outline" size="sm" onClick={() => void q.fetchNextPage()} disabled={q.isFetchingNextPage}>
+                <Button variant="secondary" onClick={() => void q.fetchNextPage()} disabled={q.isFetchingNextPage}>
                   {q.isFetchingNextPage ? 'Loading…' : 'Load older records'}
                 </Button>
                 {items.length === 0 ? <span className="text-xs text-fg-muted">No matches in the records scanned so far; older records may still match.</span> : null}

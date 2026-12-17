@@ -62,7 +62,9 @@ test('the server is the authority: a refused action is rolled back and explained
 test('viewers and operators see pack labels and entity type names, not raw ids', async ({ page }) => {
   await signIn(page, 'viewer');
   await page.goto(`/findings/${SEED.network}`);
-  await expect(page.getByText(`Pack ${SEED.packLabel}`)).toBeVisible();
+  // Properties are a term/definition list: the Pack term's definition is the label, not the id.
+  await expect(page.getByRole('term').filter({ hasText: /^Pack$/ }).locator('xpath=following-sibling::dd[1]')).toHaveText(SEED.packLabel);
+  await page.locator('summary', { hasText: 'Related entities' }).click();
   await expect(page.getByRole('link', { name: /^Host / }).or(page.getByTestId('entity-withheld').filter({ hasText: /^(Host|Withheld entity \(Host\))/ })).first()).toBeVisible();
   await expect(page.locator('a[href$="/entities/host/"]')).toHaveCount(0);
 });

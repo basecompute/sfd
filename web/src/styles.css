@@ -6,27 +6,70 @@
  * light by default, dark when the system prefers it, and an explicit `.light` / `.dark` class on
  * <html> overrides the system preference. No inline styles or scripts are needed (strict CSP).
  *
+ * Brand: primary and focus colours are Base Compute's (dark: Cream text, Lime primary; light:
+ * Deep Ocean primary with Lime text, Turquoise focus). Neutrals are plain greys rather than the
+ * brand's ocean background: dark page #191919 with #262626 cards and sidebar; light page
+ * White with warm #F9F8F7 cards and sidebar. Hover steps, borders and dividers sit around those.
+ * Severity, status and chart colours other than chart-1 are unchanged.
+ *
+ * Surfaces: sections are separated by space and a soft surface step rather than outlines
+ * (cards have no border or shadow). --divider is the quiet rule used
+ * between table rows and list items; --border stays for form controls and dialogs.
+ *
+ * Radii, by what a thing is rather than how big it is:
+ *  - xl: a surface on the page (Card, a framed Table, Stat);
+ *  - lg: something inside or above a surface (a nested panel, an empty state, a popover, a menu, a dialog);
+ *  - md: a control or a line of meaning (Button, Input, filter chip, Badge, Alert, toast, nav item, a bordered list row);
+ *  - plain (4px): an inline bit inside text or a control (code, a count, a key cap);
+ *  - full: only round things (a notification count, a filter token, a status dot).
+ *
+ * Controls: every 32px control (button, input, select, filter chip) has a --border-strong edge, a
+ * 2px focus outline 2px out, and 50% opacity when disabled.
+ *
+ * Menus: every popover, menu and list box is p-1 with px-2 py-1.5 rows; a hover or the active row is --surface-2.
+ *
+ * Layers: z-10 a sticky table head inside the page; z-20 the sidebar; z-30 the sticky header;
+ * z-40 menus, list boxes and tooltips (above the header); z-50 toasts and the skip link. Dialogs
+ * use the browser's top layer and need none.
+ *
  * Contrast: body text >= 7:1, secondary text >= 4.5:1 and severity/status text on its tint
  * >= 4.5:1 in both themes (checked by axe in the end-to-end suite).
+ *
+ * Dark neutrals are warm, to sit with the Cream text on plain grey surfaces: muted #cdc7bb (>= 7:1 on
+ * every surface), subtle #aaa498 (>= 4.7:1), the neutral/info tone on #2c2a27, and a lighter
+ * Turquoise focus (#2a9ac0, >= 3.6:1 on every surface; #157fa2 fell under 3:1 on surface-3).
  */
 
 :root {
   color-scheme: light;
-  --bg: #f6f7f9;
-  --surface: #ffffff;
-  --surface-2: #f0f2f5;
-  --surface-3: #e6e9ee;
-  --border: #d5dae1;
-  --border-strong: #aab2bd;
-  --fg: #12161c;
-  --fg-muted: #474f5c;
-  --fg-subtle: #5a6472;
-  --primary: #1d4ed8;
-  --primary-hover: #1e40af;
-  --primary-fg: #ffffff;
-  --focus: #1d4ed8;
-  --link: #1d4ed8;
-  --selection: #dbe6ff;
+  --bg: #ffffff;
+  --surface: #f9f8f7; /* cards, surfaces and sidebar: a warm off-white */
+  --auth-surface: var(--surface); /* the sign-in page's form side: the surface colour in light, the page colour in dark */
+  --surface-2: #f1f0ee;
+  --surface-3: #e8e6e3;
+  --border: #dddad6;
+  --border-strong: #a8a5a0;
+  --divider: #ebe9e6; /* soft rule between rows and list items */
+  --card-shadow: none;
+  --fg: #08090b;
+  --fg-muted: #4a4a4a;
+  --fg-subtle: #5c5c5c;
+  --primary: #001a28; /* Deep Ocean */
+  --primary-hover: #0e3346;
+  --primary-fg: #e8ffbd; /* Lime on Deep Ocean, 16.5:1 */
+  --focus: #157fa2;
+  --link: #126e8c;
+  --link-decoration: none; /* Turquoise already marks a link */
+  --cta: #e8ffbd; /* primary buttons: Lime in both themes, Deep Ocean text (16.5:1) */
+  --cta-hover: #dcf9a3;
+  --cta-fg: #001a28;
+  --cta-border: #c3df8a; /* a darker Lime edge, so the button holds its shape on White */
+  --notify: #dc2626; /* notification counts: White on it is 4.8:1 */
+  --notify-hover: #b91c1c;
+  --notify-fg: #ffffff;
+  --selection: #e8ffbd;
+  --brand-mark: #000000; /* Base Compute wordmark: Pure Black on light */
+  --brand-panel: #001a28; /* sign-in brand panel: Deep Ocean (page grey in the dark theme) */
 
   --critical-fg: #9f1239;
   --critical-bg: #ffe4e8;
@@ -57,7 +100,7 @@
   --neutral-bg: #eef0f3;
   --neutral-border: #c3c9d2;
 
-  --chart-1: #1d4ed8;
+  --chart-1: #157fa2;
   --chart-2: #c2410c;
   --chart-3: #0f766e;
   --chart-4: #9333ea;
@@ -72,21 +115,29 @@
 @media (prefers-color-scheme: dark) {
   :root:not(.light) {
     color-scheme: dark;
-    --bg: #0d1015;
-    --surface: #141920;
-    --surface-2: #1b212a;
-    --surface-3: #242b36;
-    --border: #2c3440;
-    --border-strong: #4a5462;
-    --fg: #e7eaf0;
-    --fg-muted: #b0b8c4;
-    --fg-subtle: #98a2b0;
-    --primary: #8db4ff;
-    --primary-hover: #a9c6ff;
-    --primary-fg: #0b1220;
-    --focus: #8db4ff;
-    --link: #9dbfff;
-    --selection: #23365c;
+    --bg: #191919;
+    --surface: #262626;
+    --auth-surface: #191919;
+    --surface-2: #2f2f2f;
+    --surface-3: #383838;
+    --border: #3a3a3a;
+    --border-strong: #5a5a5a;
+    --divider: #313131;
+    --card-shadow: none;
+    --fg: #f1eadc;
+    --fg-muted: #cdc7bb;
+    --fg-subtle: #aaa498;
+    --primary: #e8ffbd;
+    --primary-hover: #f6ffe3;
+    --primary-fg: #08090b;
+    --focus: #2a9ac0;
+    --link: #f1eadc; /* the body Cream, not Lime; a soft underline marks it instead */
+    --link-decoration: underline;
+    --cta-hover: #f3ffd9;
+    --cta-border: transparent;
+    --selection: #46423b;
+    --brand-mark: #ffffff; /* Base Compute wordmark: White on dark */
+    --brand-panel: #191919; /* the dark page grey, beside the #262626 form side */
 
     --critical-fg: #ffb3c0;
     --critical-bg: #3f0d1a;
@@ -100,9 +151,9 @@
     --low-fg: #a9c4ff;
     --low-bg: #142447;
     --low-border: #33508f;
-    --info-fg: #cfd5de;
-    --info-bg: #222934;
-    --info-border: #465061;
+    --info-fg: #cdc7bb;
+    --info-bg: #2c2a27;
+    --info-border: #4d4943;
 
     --ok-fg: #8fe0ae;
     --ok-bg: #0f2c1c;
@@ -113,11 +164,11 @@
     --danger-fg: #ffadad;
     --danger-bg: #3d1012;
     --danger-border: #8a2c30;
-    --neutral-fg: #cfd5de;
-    --neutral-bg: #222934;
-    --neutral-border: #465061;
+    --neutral-fg: #cdc7bb;
+    --neutral-bg: #2c2a27;
+    --neutral-border: #4d4943;
 
-    --chart-1: #8db4ff;
+    --chart-1: #e8ffbd;
     --chart-2: #ffa76b;
     --chart-3: #5fd3c4;
     --chart-4: #d4a5ff;
@@ -126,27 +177,35 @@
     --chart-high: #fb923c;
     --chart-medium: #facc15;
     --chart-low: #60a5fa;
-    --chart-info: #94a3b8;
+    --chart-info: #a8a29e;
   }
 }
 
 :root.dark {
   color-scheme: dark;
-  --bg: #0d1015;
-  --surface: #141920;
-  --surface-2: #1b212a;
-  --surface-3: #242b36;
-  --border: #2c3440;
-  --border-strong: #4a5462;
-  --fg: #e7eaf0;
-  --fg-muted: #b0b8c4;
-  --fg-subtle: #98a2b0;
-  --primary: #8db4ff;
-  --primary-hover: #a9c6ff;
-  --primary-fg: #0b1220;
-  --focus: #8db4ff;
-  --link: #9dbfff;
-  --selection: #23365c;
+  --bg: #191919;
+  --surface: #262626;
+  --auth-surface: #191919;
+  --surface-2: #2f2f2f;
+  --surface-3: #383838;
+  --border: #3a3a3a;
+  --border-strong: #5a5a5a;
+  --divider: #313131;
+  --card-shadow: none;
+  --fg: #f1eadc;
+  --fg-muted: #cdc7bb;
+  --fg-subtle: #aaa498;
+  --primary: #e8ffbd;
+  --primary-hover: #f6ffe3;
+  --primary-fg: #08090b;
+  --focus: #2a9ac0;
+  --link: #f1eadc;
+  --link-decoration: underline;
+  --cta-hover: #f3ffd9;
+  --cta-border: transparent;
+  --selection: #46423b;
+  --brand-mark: #ffffff;
+  --brand-panel: #191919;
 
   --critical-fg: #ffb3c0;
   --critical-bg: #3f0d1a;
@@ -160,9 +219,9 @@
   --low-fg: #a9c4ff;
   --low-bg: #142447;
   --low-border: #33508f;
-  --info-fg: #cfd5de;
-  --info-bg: #222934;
-  --info-border: #465061;
+  --info-fg: #cdc7bb;
+  --info-bg: #2c2a27;
+  --info-border: #4d4943;
 
   --ok-fg: #8fe0ae;
   --ok-bg: #0f2c1c;
@@ -173,11 +232,11 @@
   --danger-fg: #ffadad;
   --danger-bg: #3d1012;
   --danger-border: #8a2c30;
-  --neutral-fg: #cfd5de;
-  --neutral-bg: #222934;
-  --neutral-border: #465061;
+  --neutral-fg: #cdc7bb;
+  --neutral-bg: #2c2a27;
+  --neutral-border: #4d4943;
 
-  --chart-1: #8db4ff;
+  --chart-1: #e8ffbd;
   --chart-2: #ffa76b;
   --chart-3: #5fd3c4;
   --chart-4: #d4a5ff;
@@ -186,11 +245,15 @@
   --chart-high: #fb923c;
   --chart-medium: #facc15;
   --chart-low: #60a5fa;
-  --chart-info: #94a3b8;
+  --chart-info: #a8a29e;
 }
 
 @theme inline {
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+  /* The smallest text: key caps, hashes and kinds beside other text, the sidebar's count. */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+
   --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 
   --color-bg: var(--bg);
@@ -199,6 +262,8 @@
   --color-surface-3: var(--surface-3);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
+  --color-divider: var(--divider);
+  --shadow-card: var(--card-shadow);
   --color-fg: var(--fg);
   --color-fg-muted: var(--fg-muted);
   --color-fg-subtle: var(--fg-subtle);
@@ -207,7 +272,16 @@
   --color-primary-fg: var(--primary-fg);
   --color-focus: var(--focus);
   --color-link: var(--link);
+  --color-cta: var(--cta);
+  --color-cta-hover: var(--cta-hover);
+  --color-cta-fg: var(--cta-fg);
+  --color-cta-border: var(--cta-border);
+  --color-notify: var(--notify);
+  --color-notify-hover: var(--notify-hover);
+  --color-notify-fg: var(--notify-fg);
   --color-selection: var(--selection);
+  --color-brand-mark: var(--brand-mark);
+  --color-brand-panel: var(--brand-panel);
 
   --color-critical-fg: var(--critical-fg);
   --color-critical-bg: var(--critical-bg);
@@ -267,9 +341,21 @@
     outline-offset: 2px;
     border-radius: 3px;
   }
+  /*
+   * Links: Turquoise in the light theme; neutral in the dark one, where a soft underline
+   * tells them from body text instead of colour. Both underline on hover.
+   * Links styled as rows, nav items or titles opt out with no-underline.
+   */
   a {
     color: var(--link);
-    text-underline-offset: 2px;
+    text-decoration-line: var(--link-decoration);
+    text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+  a:hover {
+    text-decoration-line: underline;
+    text-decoration-color: currentColor;
   }
   dialog::backdrop {
     background: rgb(0 0 0 / 0.45);
@@ -292,6 +378,29 @@
   }
 }
 
+/*
+ * A button that reads as a link (Retry now, Show more, Copy, Remove): the same colour, underline
+ * rule and hover as <a> above, so text actions look the same whether they navigate or not.
+ */
+/* A sideways-scrolling strip fades at its right edge to show there is more; the end padding lets the last item scroll clear of the fade. */
+@utility fade-x-end {
+  mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+  padding-inline-end: 2rem;
+}
+
+@utility link-text {
+  cursor: pointer;
+  color: var(--link);
+  text-decoration-line: var(--link-decoration);
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  &:hover {
+    text-decoration-line: underline;
+    text-decoration-color: currentColor;
+  }
+}
+
 /* A row that changed while the operator was looking at the list. */
 @keyframes sfd-flash {
   from {
@@ -303,4 +412,18 @@
 }
 .row-updated {
   animation: sfd-flash 1.6s ease-out 1;
+}
+
+/* The sign-in page's solid side (AuthFrame): #F9F8F7 in light, #191919 in dark. */
+@utility auth-surface {
+  background-color: var(--auth-surface);
+}
+/* The sign-in page's brand panel: Base Compute's deep blue in both themes, as on basecompute.co/sfd. */
+@utility auth-panel {
+  background-color: #001a28;
+}
+/* Over the panel photo (itself at 12% opacity, luminosity blend): clear at the top, deepening to the
+   panel's blue behind the product name and line at the bottom, as on basecompute.co/sfd. */
+@utility auth-panel-scrim {
+  background-image: linear-gradient(to bottom, rgb(0 26 40 / 0) 0%, rgb(0 26 40 / 0.4) 50%, rgb(0 26 40) 100%);
 }

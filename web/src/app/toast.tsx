@@ -37,7 +37,7 @@ export function Toaster() {
   const polite = items.filter((t) => t.tone !== 'danger');
   const assertive = items.filter((t) => t.tone === 'danger');
   return (
-    <div className="pointer-events-none fixed right-3 bottom-3 z-40 flex w-[min(24rem,calc(100vw-1.5rem))] flex-col gap-2">
+    <div className="pointer-events-none fixed right-3 bottom-3 z-50 flex w-[min(24rem,calc(100vw-1.5rem))] flex-col gap-2">
       <div role="status" aria-live="polite" className="flex flex-col gap-2">
         {polite.map((t) => (
           <ToastItem key={t.id} t={t} />
@@ -58,7 +58,7 @@ function ToastItem({ t }: { t: Toast }) {
     <div
       className={cn(
         'pointer-events-auto flex items-start gap-2 rounded-md border px-3 py-2 text-sm shadow-lg',
-        t.tone === 'ok' && 'border-ok-border bg-ok-bg text-ok-fg',
+        t.tone === 'ok' && 'border-border bg-surface text-fg [&>svg]:text-ok-fg',
         t.tone === 'danger' && 'border-danger-border bg-danger-bg text-danger-fg',
         t.tone === 'info' && 'border-border bg-surface text-fg',
       )}
@@ -68,7 +68,7 @@ function ToastItem({ t }: { t: Toast }) {
         <p className="font-medium">{t.title}</p>
         {t.detail ? <p className="mt-0.5 text-xs opacity-90">{t.detail}</p> : null}
       </div>
-      <button type="button" onClick={() => dismiss(t.id)} aria-label="Dismiss notification" className="rounded p-0.5 hover:bg-black/5">
+      <button type="button" onClick={() => dismiss(t.id)} aria-label="Dismiss notification" className="rounded-md p-0.5 hover:bg-current/10">
         <X aria-hidden="true" className="size-3.5" />
       </button>
     </div>

@@ -8,13 +8,14 @@ import * as S from '@/api/schemas';
 import { useAccess } from '@/app/auth';
 import { toast } from '@/app/toast';
 import { useDocumentTitle } from '@/app/title';
-import { DataRegion } from '@/components/data-region';
-import { NotAvailable, PageHeader } from '@/components/page';
+import { DataRegion, RegionFreshness } from '@/components/data-region';
+import { NotAvailable, PageHeader, PageStatus, pageHeaderWithStatus } from '@/components/page';
 import { SafeText } from '@/components/safe-text';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHead } from '@/components/ui/card';
 import { Checkbox, Input, Label, Select, Textarea } from '@/components/ui/input';
+import { alertStrong } from '@/components/ui/alert';
 import { DiffList, ValidationSummary } from '@/features/config-change';
 import { humanize } from '@/lib/text';
 
@@ -174,11 +175,11 @@ export function EgressPage() {
   }
   return (
     <>
-      <PageHeader
-        title="Egress policy"
-        description="Where SFD itself may connect: sources it pulls from, outputs, model providers. Every new or broader rule lets data leave by another path."
-      />
-      <DataRegion query={policy} label="Egress policy">
+      <PageHeader title="Egress policy" className={pageHeaderWithStatus} />
+      <PageStatus>
+        <RegionFreshness query={policy} />
+      </PageStatus>
+      <DataRegion query={policy} label="Egress policy" hideFreshness>
         {(p) => (
           <DataRegion query={types} label="Egress rule schema" hideFreshness>
             {(t) => {
@@ -281,9 +282,7 @@ function EgressEditor({ policy, schema, onReload }: { policy: S.EgressPolicy; sc
   return (
     <div className="space-y-4" data-testid="egress-editor">
       <Card>
-        <CardHeader>
-          <CardTitle>Network mode</CardTitle>
-        </CardHeader>
+        <CardHead title="Network mode" />
         <CardContent className="space-y-2">
           <div className="flex flex-col gap-1">
             <Label htmlFor="eg-mode">Mode</Label>
@@ -304,19 +303,21 @@ function EgressEditor({ policy, schema, onReload }: { policy: S.EgressPolicy; sc
         </CardContent>
       </Card>
       <Card>
-        <CardHeader>
-          <CardTitle>Allowlist ({rules.length})</CardTitle>
-          {shape.understood ? (
-            <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
-              <Plus aria-hidden="true" /> Add a rule
-            </Button>
-          ) : null}
-        </CardHeader>
+        <CardHead
+          title={<>Allowlist ({rules.length})</>}
+          action={
+            shape.understood ? (
+              <Button variant="secondary" onClick={() => setAdding(true)}>
+                <Plus aria-hidden="true" /> Add a rule
+              </Button>
+            ) : null
+          }
+        />
         <CardContent className="space-y-2">
           {rules.length === 0 ? <p className="text-sm text-fg-muted">No rules: SFD connects nowhere beyond loopback defaults.</p> : null}
           <ol className="space-y-1.5" data-testid="egress-rules">
             {rules.map((r, i) => (
-              <li key={i} className="flex flex-wrap items-start justify-between gap-2 rounded border border-border px-2 py-1.5 text-sm" data-rule={i}>
+              <li key={i} className="flex flex-wrap items-start justify-between gap-2 rounded-md border border-border px-2 py-1.5 text-sm" data-rule={i}>
                 <span>
                   <SafeText value={ruleText(r)} max={400} />
                   {errorsFor(`allow/${String(i)}`).map((f, j) => (
@@ -325,7 +326,7 @@ function EgressEditor({ policy, schema, onReload }: { policy: S.EgressPolicy; sc
                     </span>
                   ))}
                 </span>
-                <Button size="sm" variant="ghost" onClick={() => setRules((rs) => rs.filter((_, j) => j !== i))} aria-label={`Remove the rule for ${ruleText(r)}`}>
+                <Button variant="ghost" onClick={() => setRules((rs) => rs.filter((_, j) => j !== i))} aria-label={`Remove the rule for ${ruleText(r)}`}>
                   <Trash2 aria-hidden="true" /> Remove
                 </Button>
               </li>
@@ -342,7 +343,7 @@ function EgressEditor({ policy, schema, onReload }: { policy: S.EgressPolicy; sc
           <span className="flex flex-wrap items-center gap-2">
             {error.text}
             {error.conflict ? (
-              <Button size="sm" variant="outline" onClick={onReload}>
+              <Button variant="secondary" onClick={onReload}>
                 Reload the current policy
               </Button>
             ) : null}
@@ -351,7 +352,7 @@ function EgressEditor({ policy, schema, onReload }: { policy: S.EgressPolicy; sc
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" onClick={() => void send(true)} disabled={busy || !changed}>
+        <Button variant="secondary" onClick={() => void send(true)} disabled={busy || !changed}>
           Review the change (dry run)
         </Button>
         {!changed ? <span className="text-xs text-fg-muted">No change yet.</span> : null}
@@ -360,9 +361,7 @@ function EgressEditor({ policy, schema, onReload }: { policy: S.EgressPolicy; sc
 
       {review && !stale ? (
         <Card data-testid="egress-review">
-          <CardHeader>
-            <CardTitle>Review</CardTitle>
-          </CardHeader>
+          <CardHead title="Review" />
           <CardContent className="space-y-3">
             <ValidationSummary report={review.result.report} showChanges={false} />
             <section aria-label="What changes">
@@ -394,7 +393,7 @@ function EgressEditor({ policy, schema, onReload }: { policy: S.EgressPolicy; sc
               </Alert>
             ) : null}
             {widening.length ? (
-              <div className="rounded-md border-2 border-danger-border bg-danger-bg p-3 text-danger-fg" data-testid="egress-widening">
+              <div className={alertStrong} data-testid="egress-widening">
                 <p className="flex items-center gap-2 font-semibold">
                   <ShieldAlert aria-hidden="true" className="size-5" /> This change widens egress
                 </p>
@@ -530,10 +529,10 @@ function RuleForm({
         </label>
       ) : null}
       <div className="flex gap-2">
-        <Button size="sm" onClick={onAdd}>
+        <Button onClick={onAdd}>
           Add to the allowlist
         </Button>
-        <Button size="sm" variant="ghost" onClick={onCancel}>
+        <Button variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
       </div>

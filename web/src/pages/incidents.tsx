@@ -1,19 +1,20 @@
 /** Incidents: list and detail. */
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
-import { ArrowLeft, ShieldQuestion, Waypoints } from 'lucide-react';
+import { ShieldQuestion, Waypoints } from 'lucide-react';
 import { ApiError } from '@/api/errors';
 import { incident, incidentsInfinite, useCursorRestart } from '@/api/queries';
 import type * as S from '@/api/schemas';
 import { NotFoundOrNoAccess } from '@/app/route-states';
 import { useDocumentTitle } from '@/app/title';
-import { DataRegion, EmptyState } from '@/components/data-region';
+import { DataRegion, EmptyState, RegionFreshness } from '@/components/data-region';
 import { ClassificationBadge, Pill, SeverityBadge, StatusBadge } from '@/components/indicators';
-import { PageHeader, Properties } from '@/components/page';
+import { BackLink } from '@/components/back-link';
+import { PageHeader, PageStatus, pageHeaderWithStatus, Properties } from '@/components/page';
 import { SafeText } from '@/components/safe-text';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
+import { Card, CardContent, CardHead } from '@/components/ui/card';
+import { Table, TBody, TD, TH, THead, TR, rowLink } from '@/components/ui/table';
 import { LinkReason, spanMinutes } from '@/features/incidents/shared';
 import { useDisplay } from '@/features/packs/display';
 import { formatAbsolute, formatDuration, formatRelative } from '@/lib/time';
@@ -39,13 +40,14 @@ export function IncidentsPage() {
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
   return (
     <>
-      <PageHeader
-        title="Incidents"
-        description="Open findings that share an entity or an indicator close together in time are linked into an incident. Linking never merges or changes a finding."
-      />
+      <PageHeader title="Incidents" className={pageHeaderWithStatus} />
+      <PageStatus>
+        <RegionFreshness query={q} />
+      </PageStatus>
       <DataRegion
         query={q}
         label="Incidents"
+        hideFreshness
         isEmpty={() => items.length === 0 && !q.hasNextPage}
         empty={
           <EmptyState icon={Waypoints} title="No incidents.">
@@ -55,7 +57,7 @@ export function IncidentsPage() {
       >
         {() => (
           <>
-            <Table>
+            <Table framed>
               <caption className="sr-only">Incidents, most recent activity first</caption>
               <THead>
                 <TR>
@@ -71,10 +73,10 @@ export function IncidentsPage() {
                 {items.map((i) => (
                   <TR key={i.incident_id} data-incident-id={i.incident_id}>
                     <TD>
-                      <Link to="/incidents/$incidentId" params={{ incidentId: i.incident_id }}>
+                      <Link to="/incidents/$incidentId" params={{ incidentId: i.incident_id }} className={rowLink}>
                         <SafeText value={i.incident_id} mono max={44} expandable={false} />
                       </Link>
-                      <span className="mt-0.5 block">
+                      <span className="mt-1 block">
                         <ClassificationBadge value={i.classification} />
                       </span>
                     </TD>
@@ -82,11 +84,11 @@ export function IncidentsPage() {
                       <SeverityBadge value={i.severity} />
                     </TD>
                     <TD className="text-right tabular-nums">{i.member_count}</TD>
-                    <TD className="text-xs">{i.packs.map((p) => display.packLabel(p)).join(', ') || '—'}</TD>
-                    <TD className="text-xs">
+                    <TD className="text-xs text-fg-muted">{i.packs.map((p) => display.packLabel(p)).join(', ') || '—'}</TD>
+                    <TD className="text-xs text-fg-muted">
                       <TimeSpan first={i.first_activity} last={i.last_activity} />
                     </TD>
-                    <TD className="text-xs whitespace-nowrap">
+                    <TD className="text-xs whitespace-nowrap text-fg-muted">
                       <time dateTime={i.updated_at} title={formatAbsolute(i.updated_at)}>
                         {formatRelative(i.updated_at, now)}
                       </time>
@@ -97,7 +99,7 @@ export function IncidentsPage() {
             </Table>
             <p className="mt-2 text-xs text-fg-muted">Severity is the highest among members not marked likely benign.</p>
             {q.hasNextPage ? (
-              <Button variant="outline" size="sm" className="mt-2" onClick={() => void q.fetchNextPage()} disabled={q.isFetchingNextPage}>
+              <Button variant="secondary" className="mt-2" onClick={() => void q.fetchNextPage()} disabled={q.isFetchingNextPage}>
                 {q.isFetchingNextPage ? 'Loading…' : 'Load more'}
               </Button>
             ) : null}
@@ -114,9 +116,7 @@ export function IncidentDetailPage() {
   const q = useQuery(incident(incidentId));
   return (
     <>
-      <Link to="/incidents" className="mb-2 inline-flex items-center gap-1 text-sm">
-        <ArrowLeft aria-hidden="true" className="size-4" /> Incidents
-      </Link>
+      <BackLink to="/incidents" className="mb-4">Incidents</BackLink>
       {q.error instanceof ApiError && q.error.kind === 'not_found' ? (
         <NotFoundOrNoAccess />
       ) : (
@@ -148,9 +148,7 @@ function IncidentView({ d }: { d: S.IncidentDetail }) {
         }
       />
       <Card>
-        <CardHeader>
-          <CardTitle>What the host can say about it</CardTitle>
-        </CardHeader>
+        <CardHead title="What the host can say about it" />
         <CardContent>
           <Properties
             items={[
@@ -165,10 +163,7 @@ function IncidentView({ d }: { d: S.IncidentDetail }) {
         </CardContent>
       </Card>
       <Card>
-        <CardHeader>
-          <CardTitle>Member findings</CardTitle>
-          <span className="text-xs text-fg-muted">Each finding keeps its own severity, status and evidence</span>
-        </CardHeader>
+        <CardHead title="Member findings" />
         <CardContent>
           <Table>
             <caption className="sr-only">Member findings and why each was linked</caption>

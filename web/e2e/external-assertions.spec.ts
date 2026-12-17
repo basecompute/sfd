@@ -8,7 +8,9 @@ test('a held external report is flagged in the inbox, filterable, and confirmed 
   await page.goto('/findings');
   const row = page.locator(`tr[data-finding-id="${HELD}"]`);
   await expect(row.getByTestId('external-assertion-flag')).toHaveText(/External system reports resolved: confirm/);
+  await page.getByRole('button', { name: /^Filter/ }).click();
   await page.getByTestId('filter-external').check();
+  await page.keyboard.press('Escape');
   await expect(page.locator('tr[data-finding-id]')).toHaveCount(await page.getByTestId('external-assertion-flag').count());
   await expect(row).toBeVisible();
   if (BACKEND === 'mock') await expect(page.locator('tr[data-finding-id="fnd_beacon_1012"]')).toHaveCount(0);
@@ -16,7 +18,6 @@ test('a held external report is flagged in the inbox, filterable, and confirmed 
 
   await page.goto(`/findings/${HELD}`);
   const card = page.getByTestId('external-assertions');
-  await expect(card).toContainText('Claims made by other tools, not verified facts');
   const held = card.getByTestId('external-assertion-pending');
   await expect(held).toContainText('this finding is resolved. That has not been applied.');
   await expect(card.locator('[data-assertion-state="pending"]').first()).toContainText(/reported “Resolved”/);

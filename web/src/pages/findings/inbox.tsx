@@ -4,7 +4,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { createColumnHelper, flexRender, getCoreRowModel, useReactTable, type Cell, type RowData, type VisibilityState } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { ArrowDownToLine, CircleCheck, Eye, Loader, MoreHorizontal, RefreshCw, Search, Sparkles, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowDownUp, CalendarDays, CircleCheck, CircleDot, Eye, Flag, Gauge, Loader, MoreHorizontal, Package, RefreshCw, Search, ShieldCheck, Sparkles, TriangleAlert, X } from 'lucide-react';
 import * as React from 'react';
 
 declare module '@tanstack/react-table' {
@@ -19,7 +19,7 @@ import { useAccess } from '@/app/auth';
 import { effectiveStatuses, type FindingsSearch } from '@/app/search';
 import { useKeys } from '@/app/shortcuts';
 import { useDocumentTitle } from '@/app/title';
-import { DataRegion, EmptyState } from '@/components/data-region';
+import { DataRegion, EmptyState, RegionFreshness } from '@/components/data-region';
 import {
   ANALYSIS_STATES,
   AnalysisBadge,
@@ -29,15 +29,20 @@ import {
   FINDING_STATUSES,
   SEVERITIES,
   SeverityBadge,
+  severityLabel,
   StatusBadge,
   statusLabel,
 } from '@/components/indicators';
-import { PageHeader } from '@/components/page';
-import { CheckboxFilter, Menu } from '@/components/popover';
+import { PageHeader, PageStatus, pageHeaderWithStatus } from '@/components/page';
+import { Menu } from '@/components/popover';
+import { FilterMenu } from '@/components/ui/filter-menu';
+import { cardSurface } from '@/components/ui/card';
 import { SafeText } from '@/components/safe-text';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
-import { Input, Label, Select } from '@/components/ui/input';
+import { FilterSelect } from '@/components/ui/filter-select';
+import { Kbd, ResetButton, ToggleChip, Toolbar, ToolbarSearch } from '@/components/ui/toolbar';
 import { CoverageSummary } from '@/features/coverage-summary';
 import { ACTIONS, availableActions, useFindingActions, type FindingAction } from '@/features/findings/actions';
 import { DISPOSITION_FILTERS, DispositionBadge, dispositionParam, dispositionState, PRIORITIES, PriorityBadge } from '@/features/findings/disposition';
@@ -118,26 +123,23 @@ export function FindingsInboxPage() {
     <>
       <PageHeader
         title="Findings"
-        description="Triage what the runtime found. New findings appear live; your place in the list never moves under you."
+        className={pageHeaderWithStatus}
         actions={
-          <label className="flex items-center gap-2 text-sm" title="A plain, paginated table with every row of the page in the document: best with screen readers">
-            <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={paged} onChange={(e) => setPaged(e.target.checked)} data-testid="paged-toggle" />
+          <ToggleChip checked={paged} onChange={setPaged} data-testid="paged-toggle" title="A plain, paginated table with every row of the page in the document: best with screen readers">
             Paged list
-          </label>
+          </ToggleChip>
         }
       />
+      <PageStatus>
+        <span aria-live="polite">
+          {q.data
+            ? `${String(rows.length)} shown${search.external === 'pending' ? ' with an external report to confirm, among the loaded findings' : ''}${q.hasNextPage ? ' (more available)' : ''}`
+            : null}
+        </span>
+        <RegionFreshness query={q} />
+      </PageStatus>
       <Filters search={search} setSearch={setSearch} packsSeen={latest} />
-      <DataRegion
-        query={q}
-        label="Findings list"
-        toolbar={
-          <span className="text-xs text-fg-muted" aria-live="polite">
-            {q.data
-              ? `${String(rows.length)} shown${search.external === 'pending' ? ' with an external report to confirm, among the loaded findings' : ''}${q.hasNextPage ? ' (more available)' : ''}`
-              : null}
-          </span>
-        }
-      >
+      <DataRegion query={q} label="Findings list" hideFreshness>
         {() => (
           <>
             {stable.newCount > 0 ? (
@@ -146,7 +148,7 @@ export function FindingsInboxPage() {
                   <Sparkles aria-hidden="true" className="size-4" />
                   {stable.newCount} new {stable.newCount === 1 ? 'finding' : 'findings'} or changes in order since you loaded this view.
                 </span>
-                <Button size="sm" variant="outline" onClick={stable.showNew}>
+                <Button variant="secondary" onClick={stable.showNew}>
                   <RefreshCw aria-hidden="true" /> Show (n)
                 </Button>
               </div>
@@ -229,146 +231,97 @@ function Filters({
   );
 
   return (
-    <form role="search" aria-label="Filter findings" className="mb-3 flex flex-wrap items-end gap-2" onSubmit={(e) => e.preventDefault()}>
-      <div className="flex min-w-48 flex-1 basis-48 flex-col gap-0.5">
-        <Label htmlFor="f-q">Search title or summary</Label>
-        <div className="relative">
-          <Search aria-hidden="true" className="pointer-events-none absolute top-2 left-2 size-4 text-fg-subtle" />
-          <Input
-            id="f-q"
-            data-page-search=""
-            value={text}
-            maxLength={200}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="Search…  ( / )"
-            className="pl-7"
-          />
-        </div>
+    <Toolbar label="Filter findings">
+      {/* Filter and each filter in force at the left; search, status and sort at the right, centred on one row. */}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+        <FilterMenu
+          facets={[
+            { id: 'severity', label: 'Severity', icon: TriangleAlert, value: search.severity, onChange: (v) => setSearch({ severity: v }), options: SEVERITIES.map((sv) => ({ value: sv, label: <SeverityBadge value={sv} quiet />, text: severityLabel(sv) })) },
+            { id: 'confidence', label: 'Confidence', icon: Gauge, value: search.confidence, onChange: (v) => setSearch({ confidence: v }), options: CONFIDENCE_LEVELS.map((c) => ({ value: c, label: humanize(c) })) },
+            { id: 'analysis', label: 'Analysis', icon: Sparkles, value: search.analysis, onChange: (v) => setSearch({ analysis: v }), options: ANALYSIS_STATES.map((a) => ({ value: a, label: <AnalysisBadge value={a} quiet />, text: humanize(a) })) },
+            {
+              id: 'pack',
+              label: 'Pack',
+              icon: Package,
+              value: search.pack,
+              onChange: (v) => setSearch({ pack: v }),
+              options: packIds.map((p) => ({ value: p, label: display.packLabel(p) })),
+              note:
+                packIds.length === 0
+                  ? 'Packs appear here once findings are loaded.'
+                  : (search.pack ?? []).some((p) => display.filterableFields(p).length)
+                    ? `Fields these packs declare: ${(search.pack ?? []).flatMap((p) => display.filterableFields(p)).join(', ')} (visible in evidence; findings cannot be filtered by them).`
+                    : undefined,
+            },
+            {
+              id: 'disposition',
+              label: 'Likely benign',
+              icon: ShieldCheck,
+              value: search.disposition,
+              onChange: (v) => setSearch({ disposition: v }),
+              options: DISPOSITION_FILTERS.map((d) => ({ value: d, label: d === 'none' ? 'Not marked' : d === 'unconfirmed' ? 'Marked, unconfirmed' : d === 'confirmed' ? 'Confirmed by an operator' : 'Mark cleared' })),
+            },
+            { id: 'priority', label: 'Priority', icon: Flag, value: search.priority, onChange: (v) => setSearch({ priority: v }), options: PRIORITIES.map((p) => ({ value: p, label: humanize(p) })), note: 'Priority is low while a likely-benign mark is in force.' },
+            {
+              id: 'range',
+              label: 'Updated',
+              icon: CalendarDays,
+              single: true,
+              value: search.range ? [search.range] : undefined,
+              onChange: (v) => setSearch({ range: !v || v[0] === 'all' ? undefined : (v[0] as FindingsSearch['range']) }),
+              options: [{ value: 'all', label: 'Any time' }, ...TIME_RANGES],
+            },
+          ]}
+          toggles={[
+            { id: 'test', label: 'Include test findings', chip: 'Test findings included', checked: search.test === 'include', onChange: (on) => setSearch({ test: on ? 'include' : undefined }) },
+            { id: 'external', label: 'External reports to confirm', checked: search.external === 'pending', onChange: (on) => setSearch({ external: on ? 'pending' : undefined }), 'data-testid': 'filter-external' },
+          ]}
+        />
+        {(search.entity_type && search.entity_id) || search.type ? (
+          <>
+            {search.entity_type && search.entity_id ? (
+              <FilterChip label={`${display.entityTypeLabel(search.entity_type)} ${neutralize(search.entity_id, { singleLine: true })}`} onRemove={() => setSearch({ entity_type: undefined, entity_id: undefined })} />
+            ) : null}
+            {search.type?.map((t) => (
+              <FilterChip key={t} label={`Type: ${display.findingTypeLabel(t)}`} onRemove={() => setSearch({ type: search.type?.filter((x) => x !== t) })} />
+            ))}
+          </>
+        ) : null}
+        {anyFilter ? (
+          <ResetButton
+            onClick={() =>
+              setSearch({ q: undefined, status: undefined, severity: undefined, confidence: undefined, analysis: undefined, pack: undefined, type: undefined, entity_id: undefined, entity_type: undefined, range: undefined, sort: undefined, test: undefined, external: undefined, disposition: undefined, priority: undefined })
+            }
+          >
+            Clear filters
+          </ResetButton>
+        ) : null}
       </div>
-      <div className="flex flex-col gap-0.5">
-        <Label htmlFor="f-status">Status</Label>
-        <Select
+      <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+        <ToolbarSearch id="f-q" label="Search title or summary" data-page-search="" value={text} maxLength={200} onChange={(e) => setText(e.target.value)} />
+        <FilterSelect
           id="f-status"
+          label="Status"
+          icon={CircleDot}
           value={statusPreset === 'custom' ? (search.status?.[0] ?? 'active') : statusPreset}
-          onChange={(e) => {
-            const v = e.target.value;
-            setSearch({ status: v === 'active' ? undefined : v === 'all' ? ['all'] : [v] });
-          }}
+          onChange={(v) => setSearch({ status: v === 'active' ? undefined : v === 'all' ? ['all'] : [v] })}
+          options={[{ value: 'active', label: 'Active' }, { value: 'all', label: 'All statuses' }, ...FINDING_STATUSES.map((st) => ({ value: st, label: statusLabel(st) }))]}
           title="Active: open, acknowledged or investigating"
-        >
-          <option value="active">Active</option>
-          <option value="all">All statuses</option>
-          {FINDING_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {statusLabel(s)}
-            </option>
-          ))}
-        </Select>
-      </div>
-      <CheckboxFilter
-        label="Severity"
-        value={search.severity}
-        onChange={(v) => setSearch({ severity: v })}
-        options={SEVERITIES.map((s) => ({ value: s, label: <SeverityBadge value={s} /> }))}
-      />
-      <CheckboxFilter
-        label="Confidence"
-        value={search.confidence}
-        onChange={(v) => setSearch({ confidence: v })}
-        options={CONFIDENCE_LEVELS.map((c) => ({ value: c, label: humanize(c) }))}
-      />
-      <CheckboxFilter
-        label="Analysis"
-        value={search.analysis}
-        onChange={(v) => setSearch({ analysis: v })}
-        options={ANALYSIS_STATES.map((a) => ({ value: a, label: <AnalysisBadge value={a} /> }))}
-      />
-      <CheckboxFilter
-        label="Pack"
-        value={search.pack}
-        onChange={(v) => setSearch({ pack: v })}
-        options={packIds.map((p) => ({ value: p, label: display.packLabel(p) }))}
-        note={
-          packIds.length === 0
-            ? 'Packs appear here once findings are loaded.'
-            : (search.pack ?? []).some((p) => display.filterableFields(p).length)
-              ? `Fields these packs declare: ${(search.pack ?? []).flatMap((p) => display.filterableFields(p)).join(', ')} (visible in evidence; findings cannot be filtered by them).`
-              : undefined
-        }
-      />
-      <CheckboxFilter
-        label="Likely benign"
-        value={search.disposition}
-        onChange={(v) => setSearch({ disposition: v })}
-        options={DISPOSITION_FILTERS.map((d) => ({ value: d, label: d === 'none' ? 'Not marked' : d === 'unconfirmed' ? 'Marked, unconfirmed' : d === 'confirmed' ? 'Confirmed by an operator' : 'Mark cleared' }))}
-      />
-      <CheckboxFilter
-        label="Priority"
-        value={search.priority}
-        onChange={(v) => setSearch({ priority: v })}
-        options={PRIORITIES.map((p) => ({ value: p, label: humanize(p) }))}
-        note="Priority is low while a likely-benign mark is in force."
-      />
-      <div className="flex flex-col gap-0.5">
-        <Label htmlFor="f-range">Updated</Label>
-        <Select id="f-range" value={search.range ?? 'all'} onChange={(e) => setSearch({ range: e.target.value === 'all' ? undefined : (e.target.value as FindingsSearch['range']) })}>
-          <option value="all">Any time</option>
-          {TIME_RANGES.map((r) => (
-            <option key={r.value} value={r.value}>
-              {r.label}
-            </option>
-          ))}
-        </Select>
-      </div>
-      <div className="flex flex-col gap-0.5">
-        <Label htmlFor="f-sort">Sort</Label>
-        <Select id="f-sort" value={search.sort ?? 'updated_desc'} onChange={(e) => setSearch({ sort: e.target.value === 'updated_desc' ? undefined : (e.target.value as 'created_desc' | 'severity_desc') })}>
-          <option value="updated_desc">Recently changed</option>
-          <option value="severity_desc">Most severe first</option>
-          <option value="created_desc">Newest first</option>
-        </Select>
-      </div>
-      <label className="flex items-center gap-2 self-end pb-1.5 text-sm">
-        <input
-          type="checkbox"
-          className="size-4 accent-[var(--primary)]"
-          checked={search.test === 'include'}
-          onChange={(e) => setSearch({ test: e.target.checked ? 'include' : undefined })}
         />
-        Include test findings
-      </label>
-      <label className="flex items-center gap-2 self-end pb-1.5 text-sm">
-        <input
-          type="checkbox"
-          className="size-4 accent-[var(--primary)]"
-          checked={search.external === 'pending'}
-          onChange={(e) => setSearch({ external: e.target.checked ? 'pending' : undefined })}
-          data-testid="filter-external"
+        <FilterSelect
+          id="f-sort"
+          label="Sort"
+          icon={ArrowDownUp}
+          value={search.sort ?? 'updated_desc'}
+          onChange={(v) => setSearch({ sort: v === 'updated_desc' ? undefined : (v as 'created_desc' | 'severity_desc') })}
+          options={[
+            { value: 'updated_desc', label: 'Recently changed' },
+            { value: 'severity_desc', label: 'Most severe first' },
+            { value: 'created_desc', label: 'Newest first' },
+          ]}
         />
-        External reports to confirm
-      </label>
-      {anyFilter ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() =>
-            setSearch({ q: undefined, status: undefined, severity: undefined, confidence: undefined, analysis: undefined, pack: undefined, type: undefined, entity_id: undefined, entity_type: undefined, range: undefined, sort: undefined, test: undefined, external: undefined, disposition: undefined, priority: undefined })
-          }
-        >
-          <X aria-hidden="true" /> Clear filters
-        </Button>
-      ) : null}
-      {(search.entity_type && search.entity_id) || search.type ? (
-        <div className="flex w-full flex-wrap gap-2">
-          {search.entity_type && search.entity_id ? (
-            <FilterChip label={`${display.entityTypeLabel(search.entity_type)} ${neutralize(search.entity_id, { singleLine: true })}`} onRemove={() => setSearch({ entity_type: undefined, entity_id: undefined })} />
-          ) : null}
-          {search.type?.map((t) => (
-            <FilterChip key={t} label={`Type: ${display.findingTypeLabel(t)}`} onRemove={() => setSearch({ type: search.type?.filter((x) => x !== t) })} />
-          ))}
-        </div>
-      ) : null}
-    </form>
+      </div>
+    </Toolbar>
   );
 }
 
@@ -436,6 +389,7 @@ function InboxTable({
           const entities = f.entities.slice(0, 2);
           return (
             <div className="min-w-0">
+              {/* The flags take at most half the line, so the title always keeps the other half. */}
               <div className="flex min-w-0 items-center gap-1.5">
                 <Link
                   to="/findings/$findingId"
@@ -448,16 +402,18 @@ function InboxTable({
                 >
                   <SafeText value={f.title} max={180} expandable={false} />
                 </Link>
-                {isSynthetic(f) ? <TestBadge /> : null}
-                <ExternalReportFlag count={f.external_assertions_pending} />
-                <DispositionBadge disposition={f.disposition} compact />
-                <PriorityBadge priority={f.priority} />
-                {updated ? (
-                  <span className="shrink-0 rounded bg-low-bg px-1 text-[0.7rem] font-semibold text-low-fg">Updated</span>
-                ) : null}
-                {!matches ? (
-                  <span className="shrink-0 rounded bg-neutral-bg px-1 text-[0.7rem] font-semibold text-neutral-fg">No longer matches filters</span>
-                ) : null}
+                <span className="flex max-w-[50%] shrink-0 items-center gap-1.5 overflow-hidden empty:hidden">
+                  {isSynthetic(f) ? <TestBadge /> : null}
+                  <ExternalReportFlag count={f.external_assertions_pending} compact />
+                  <DispositionBadge disposition={f.disposition} compact />
+                  <PriorityBadge priority={f.priority} />
+                  {updated ? (
+                    <Badge tone="low">Updated</Badge>
+                  ) : null}
+                  {!matches ? (
+                    <Badge tone="neutral">No longer matches filters</Badge>
+                  ) : null}
+                </span>
               </div>
               <div className="flex min-w-0 items-center gap-2 truncate text-xs text-fg-muted">
                 {f.incident_id ? <IncidentLink incidentId={f.incident_id} /> : null}
@@ -652,12 +608,12 @@ function InboxTable({
     <>
       <div
         ref={scrollRef}
-        className="h-[calc(100vh-17rem)] min-h-96 overflow-auto rounded-lg border border-border bg-surface"
+        className={cn(cardSurface, 'max-h-[max(24rem,calc(100vh-15rem))] overflow-auto')}
         data-testid="findings-scroll"
       >
         <table
           ref={tableRef}
-          className="w-full table-fixed border-collapse text-sm"
+          className="w-full min-w-[56rem] table-fixed border-collapse text-sm"
           aria-label="Findings"
           aria-describedby="findings-summary"
           aria-rowcount={hasNextPage ? -1 : tableRows.length + 1}
@@ -665,14 +621,14 @@ function InboxTable({
           <caption id="findings-summary" className="sr-only">
             {`${String(tableRows.length)} findings loaded${hasNextPage ? ', more available on the server' : ''}. Only the rows near the selection are rendered; use j and k, arrow keys, Page Up, Page Down, Home and End to move through all of them.`}
           </caption>
-          <thead className="sticky top-0 z-10 bg-surface-2">
+          <thead className="sticky top-0 z-10 bg-surface">
             {table.getHeaderGroups().map((hg) => (
-              <tr key={hg.id} className="border-b border-border" aria-rowindex={1}>
+              <tr key={hg.id} className="border-b border-divider" aria-rowindex={1}>
                 {hg.headers.map((h) => (
                   <th
                     key={h.id}
                     scope="col"
-                    className={cn('h-8 px-3 text-left text-xs font-semibold text-fg-muted', (h.column.columnDef.meta)?.className)}
+                    className={cn('h-10 px-3 text-left text-xs font-medium text-fg-muted', (h.column.columnDef.meta)?.className)}
                   >
                     {flexRender(h.column.columnDef.header, h.getContext())}
                   </th>
@@ -698,7 +654,7 @@ function InboxTable({
                   data-finding-id={r.finding.finding_id}
                   data-selected={isSel ? '' : undefined}
                   className={cn(
-                    'h-14 border-b border-border align-middle',
+                    'h-14 border-b border-divider align-middle',
                     isSel ? 'bg-selection' : 'hover:bg-surface-2',
                     !r.matches && 'opacity-60',
                     r.updated && 'row-updated',
@@ -706,7 +662,7 @@ function InboxTable({
                   onClick={() => setSelected(vi.index)}
                 >
                   {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id} className="overflow-hidden px-3 py-1.5">
+                    <td key={cell.id} className={cn('px-3 py-1.5', 'overflow-hidden')}>
                       {renderCell(cell)}
                     </td>
                   ))}
@@ -722,7 +678,7 @@ function InboxTable({
         </table>
         <div className="flex items-center justify-center gap-2 px-3 py-2 text-xs text-fg-muted">
           {hasNextPage ? (
-            <Button variant="outline" size="sm" onClick={fetchNext} disabled={fetchingNext}>
+            <Button variant="secondary" onClick={fetchNext} disabled={fetchingNext}>
               <ArrowDownToLine aria-hidden="true" /> {fetchingNext ? 'Loading…' : `Load ${String(PAGE_SIZE)} more`}
             </Button>
           ) : (
@@ -731,14 +687,14 @@ function InboxTable({
         </div>
       </div>
       <p className="mt-1.5 text-xs text-fg-subtle">
-        Keys: <kbd>j</kbd>/<kbd>k</kbd> move · <kbd>Enter</kbd> open
+        Keys: <Kbd>j</Kbd>/<Kbd>k</Kbd> move · <Kbd>Enter</Kbd> open
         {canOperate ? (
           <>
             {' '}
-            · <kbd>a</kbd> acknowledge · <kbd>r</kbd> resolve · <kbd>u</kbd> reopen · <kbd>f</kbd> false positive · <kbd>s</kbd> suppress
+            · <Kbd>a</Kbd> acknowledge · <Kbd>r</Kbd> resolve · <Kbd>u</Kbd> reopen · <Kbd>f</Kbd> false positive · <Kbd>s</Kbd> suppress
           </>
         ) : null}{' '}
-        · <kbd>?</kbd> all shortcuts
+        · <Kbd>?</Kbd> all shortcuts
       </p>
       {conflictDialog}
       <ConfirmActionDialog
@@ -761,20 +717,19 @@ function RowActions({ finding, onAct, busy }: { finding: S.Finding; onAct: (f: S
   return (
     <div className="flex items-center justify-end gap-1">
       {primary ? (
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => onAct(finding, primary)} aria-label={`${ACTIONS[primary].label}: ${title}`} title={`${ACTIONS[primary].label} (${ACTIONS[primary].key ?? ''})`}>
+        <Button variant="secondary" size="icon" disabled={busy} onClick={() => onAct(finding, primary)} aria-label={`${ACTIONS[primary].label}: ${title}`}>
           {primary === 'acknowledge' ? <Eye aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}
-          <span className="hidden 2xl:inline">{ACTIONS[primary].label}</span>
         </Button>
       ) : null}
       {allowed.includes('resolve') ? (
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => onAct(finding, 'resolve')} aria-label={`Resolve: ${title}`} title="Resolve (r)">
+        <Button variant="secondary" size="icon" disabled={busy} onClick={() => onAct(finding, 'resolve')} aria-label={`Resolve: ${title}`}>
           <CircleCheck aria-hidden="true" />
         </Button>
       ) : null}
       {rest.filter((a) => a !== 'resolve').length ? (
         <Menu
           label={<MoreHorizontal aria-hidden="true" />}
-          buttonProps={{ 'aria-label': `More actions: ${title}`, disabled: busy, size: 'sm' }}
+          buttonProps={{ 'aria-label': `More actions: ${title}`, disabled: busy, size: 'icon' }}
           items={rest
             .filter((a) => a !== 'resolve')
             .map((a) => ({ id: a, label: ACTIONS[a].label, onSelect: () => onAct(finding, a), destructive: Boolean(ACTIONS[a].confirm) }))}
@@ -803,7 +758,7 @@ export function ConfirmActionDialog({
       description={pending ? <SafeText value={pending.finding.title} max={200} /> : null}
       footer={
         <>
-          <Button variant="outline" onClick={onCancel} data-autofocus="">
+          <Button variant="secondary" onClick={onCancel} data-autofocus="">
             Cancel
           </Button>
           <Button variant="destructive" onClick={onConfirm}>
@@ -889,14 +844,14 @@ function PagedInboxTable({
   };
   const pager = (
     <nav aria-label="Findings pages" className="flex flex-wrap items-center gap-2 text-sm">
-      <Button size="sm" variant="outline" onClick={() => go(page - 1)} disabled={page === 0}>
+      <Button variant="secondary" onClick={() => go(page - 1)} disabled={page === 0}>
         Previous page
       </Button>
       <span>
         Page {page + 1} of {pageCount}
         {lastKnown ? '' : ' or more'}
       </span>
-      <Button size="sm" variant="outline" onClick={() => go(page + 1)} disabled={page + 1 >= pageCount && lastKnown}>
+      <Button variant="secondary" onClick={() => go(page + 1)} disabled={page + 1 >= pageCount && lastKnown}>
         Next page
       </Button>
     </nav>
@@ -904,14 +859,14 @@ function PagedInboxTable({
   return (
     <div className="space-y-2" data-testid="paged-inbox">
       {pager}
-      <div className="overflow-x-auto rounded-md border border-border">
+      <div className={cn(cardSurface, 'overflow-x-auto')}>
         <table className="w-full text-sm" aria-label="Findings">
           <caption ref={captionRef} tabIndex={-1} className="px-3 py-2 text-left text-sm text-fg-muted">
             Findings {start + 1} to {start + pageRows.length} of {rows.length}
             {lastKnown ? '' : ' loaded so far'}, {sortLabel ?? 'in server order'}. Page {page + 1} of {pageCount}
             {lastKnown ? '' : ' or more'}.
           </caption>
-          <thead className="bg-surface-2 text-left text-xs text-fg-muted">
+          <thead className="border-b border-divider text-left text-xs font-medium text-fg-muted">
             <tr>
               <th scope="col" className="px-3 py-2">Finding</th>
               <th scope="col" className="px-3 py-2">Severity</th>
@@ -929,19 +884,19 @@ function PagedInboxTable({
           </thead>
           <tbody>
             {pageRows.map(({ finding: f, updated, matches }) => (
-              <tr key={f.finding_id} data-finding-id={f.finding_id} className="border-t border-border align-top">
+              <tr key={f.finding_id} data-finding-id={f.finding_id} className="border-t border-divider align-top">
                 <th scope="row" className="px-3 py-2 text-left font-normal">
                   <Link to="/findings/$findingId" params={{ findingId: f.finding_id }} className="font-medium" onClick={() => markSeen(f.finding_id, f.revision)}>
                     <SafeText value={f.title} max={180} expandable={false} />
                   </Link>
                   {isSynthetic(f) ? <TestBadge /> : null}
-                <ExternalReportFlag count={f.external_assertions_pending} />
+                <ExternalReportFlag count={f.external_assertions_pending} compact />
                   <span className="ml-1 inline-flex flex-wrap gap-1 align-middle empty:hidden">
                     <DispositionBadge disposition={f.disposition} compact />
                     <PriorityBadge priority={f.priority} />
                   </span>
-                  {updated ? <span className="ml-1 rounded bg-low-bg px-1 text-[0.7rem] font-semibold text-low-fg">Updated</span> : null}
-                  {!matches ? <span className="ml-1 rounded bg-neutral-bg px-1 text-[0.7rem] font-semibold text-neutral-fg">No longer matches filters</span> : null}
+                  {updated ? <Badge tone="low" className="ml-1 align-middle">Updated</Badge> : null}
+                  {!matches ? <Badge tone="neutral" className="ml-1 align-middle">No longer matches filters</Badge> : null}
                   <div className="text-xs text-fg-muted">
                     {display.findingTypeLabel(f.type)}
                     {f.entities.slice(0, 2).map((e) => (

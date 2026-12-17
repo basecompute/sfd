@@ -40,6 +40,8 @@ test('live triage: a finding arrives, evidence is inspected, a finding is acknow
   await expect(page.getByLabel('Status controls')).toContainText('Acknowledged');
   await expect(page.getByTestId('finding-revision')).not.toHaveText('Revision 1');
   const revisionText = (await page.getByTestId('finding-revision').textContent()) ?? '';
+  // Revision history is folded away on the finding page until it is opened.
+  await page.locator('summary', { hasText: 'Revision history' }).click();
   await expect(page.getByRole('table', { name: /Revisions of this finding/ })).toContainText('Status Open → Acknowledged');
 
   await expect(page2.getByLabel('Status controls')).toContainText('Acknowledged', { timeout: 20_000 });
@@ -88,6 +90,8 @@ test('a status change can land more than one revision ahead; the UI uses the ret
 test('feedback and dead-letter retry from the finding page', async ({ page }) => {
   await signIn(page, 'operator');
   await page.goto(`/findings/${SEED.deadDelivery}`);
+  // Feedback is folded away until it is opened; Deliveries opens by itself because one has failed.
+  await page.locator('summary', { hasText: 'Feedback' }).click();
   await page.getByRole('radio', { name: /Benign/ }).check();
   await page.getByLabel('Note (optional)').fill('Backup job <b>moved</b> to a new provider.');
   await page.getByRole('button', { name: /Record feedback on revision 1/ }).click();
