@@ -267,7 +267,7 @@ async fn reasoning_only_and_whitespace_loops_are_invalid_outputs_with_their_caus
 #[tokio::test]
 async fn a_packet_larger_than_the_context_window_is_rebuilt_smaller() {
     let env = Env::new(Setup {
-        local_context: 5_400,
+        local_context: 6_424,
         ..Setup::default()
     })
     .await;

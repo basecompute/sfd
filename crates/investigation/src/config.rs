@@ -537,7 +537,7 @@ fn d_queries_per_round() -> u32 {
     3
 }
 fn d_triage_output() -> u32 {
-    1024
+    2048
 }
 fn d_call_timeout() -> ConfigDuration {
     ConfigDuration::secs(180)
