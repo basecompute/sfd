@@ -60,7 +60,6 @@ const PAGES: [string, string][] = [
   ['configuration', '/settings/configuration'],
   ['audit', '/settings/audit'],
   ['account', '/account'],
-  ['setup checklist', '/getting-started'],
   ...(BACKEND === 'mock' ? ([['monitor', '/monitors/inference-throughput-degradation']] as [string, string][]) : []),
   ...(BACKEND === 'real'
     ? ([
@@ -120,7 +119,7 @@ for (const [name, viewport] of [
     test(`selects, filters and buttons are not truncated at ${name} wide`, async ({ page }) => {
       await signIn(page, 'admin');
       const problems: string[] = [];
-      for (const path of ['/', '/findings', '/findings?sort=severity_desc&range=7d&status=false_positive', '/entities', '/integrations', '/settings/audit', '/settings/users', '/getting-started', `/findings/${SEED.network}`]) {
+      for (const path of ['/', '/findings', '/findings?sort=severity_desc&range=7d&status=false_positive', '/entities', '/integrations', '/settings/audit', '/settings/users', `/findings/${SEED.network}`]) {
         await page.goto(path);
         await expect(page.locator('main h1').first()).toBeVisible();
         await page.waitForTimeout(300);

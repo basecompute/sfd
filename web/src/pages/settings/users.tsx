@@ -10,10 +10,10 @@ import * as S from '@/api/schemas';
 import { roleLabel, setupQuery, useAccess } from '@/app/auth';
 import { useDocumentTitle } from '@/app/title';
 import { toast } from '@/app/toast';
-import { DataRegion } from '@/components/data-region';
+import { DataRegion, RegionFreshness } from '@/components/data-region';
 import { Field } from '@/components/form';
 import { HealthBadge } from '@/components/indicators';
-import { PageHeader } from '@/components/page';
+import { PageHeader, PageStatus, pageHeaderWithStatus } from '@/components/page';
 import { SafeText } from '@/components/safe-text';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -60,16 +60,17 @@ export function UsersPage() {
   });
   return (
     <>
-      <PageHeader
-        title="Users and roles"
-        description="Viewer: read findings and evidence. Operator: also triage, feedback and delivery retry. Administrator: also configuration and access management."
+      <PageHeader title="Users and roles" className={pageHeaderWithStatus} />
+      <PageStatus
         actions={
           <Button onClick={() => setCreating(true)}>
             <UserPlus aria-hidden="true" /> Add user
           </Button>
         }
-      />
-      <DataRegion query={q} label="Users">
+      >
+        <RegionFreshness query={q} />
+      </PageStatus>
+      <DataRegion query={q} label="Users" hideFreshness>
         {(d) => (
           <Table framed>
             <caption className="sr-only">Users</caption>

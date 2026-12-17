@@ -6,6 +6,7 @@ import { api, call } from '@/api/client';
 import { describeError, ApiError } from '@/api/errors';
 import * as S from '@/api/schemas';
 import { useAcceptSession } from '@/app/auth';
+import panelImage from '@/assets/sign-in-panel.jpg';
 import { useDocumentTitle } from '@/app/title';
 import { BrandLockup, BrandWordmark } from '@/components/brand';
 import { Field } from '@/components/form';
@@ -16,19 +17,20 @@ import { safeReturnPath } from '@/lib/url';
 
 /**
  * The signed-out frame, after shadcn/ui's authentication example: a brand panel on the left (wide
- * screens), the form centred on a solid colour on the right. The panel is solid Ink (#08090b) in
- * both themes, so the White wordmark (19.9:1), the Lime product name (18.5:1) and the line beneath
- * (#f1eadc, 16.6:1) are all far above AAA's 7:1.
- */
-export function AuthFrame({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+ * screens), the form centred on a solid colour on the right. The panel is the same in both themes
+ * and follows basecompute.co/sfd: the photo, faint and desaturated, over Base Compute's deep blue
+ * (#001a28), fading into the blue at the bottom where the product name and line sit.
+ */export function AuthFrame({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
     <main id="main" className="grid min-h-screen auth-surface lg:grid-cols-2">
-      <div className="hidden flex-col justify-between p-10 text-[#f1eadc] auth-panel lg:flex">
-        <div className="flex items-center gap-3">
+      <div className="relative hidden flex-col justify-between overflow-hidden p-10 text-[#f1eadc] auth-panel lg:flex">
+        <img src={panelImage} alt="" decoding="async" className="pointer-events-none absolute inset-0 size-full object-cover object-top opacity-[0.12] mix-blend-luminosity" />
+        <div aria-hidden="true" className="auth-panel-scrim absolute inset-0" />
+        <div className="relative flex items-center gap-3">
           <img src="/favicon.svg" alt="" width={32} height={32} className="size-8 rounded-lg" />
           <BrandWordmark className="h-4 w-auto text-white" />
         </div>
-        <div className="max-w-md space-y-3">
+        <div className="relative max-w-md space-y-3">
           <p className="text-3xl leading-tight font-semibold tracking-tight text-[#e8ffbd]">Superfluid Defence</p>
           <p className="text-base leading-relaxed text-[#f1eadc]">What needs attention now, and how much of the environment is actually being watched.</p>
         </div>
@@ -86,7 +88,7 @@ export function SignInPage() {
   };
 
   return (
-    <AuthFrame title="Sign in" description="Enter your username and password to continue.">
+    <AuthFrame title="Sign in">
       {search.reason === 'expired' ? (
         <Alert tone="warn" className="mb-4" role="status">
           <Info aria-hidden="true" />

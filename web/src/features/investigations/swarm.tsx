@@ -203,7 +203,7 @@ export function SwarmCard({ swarm, outcome, classification }: { swarm: S.Swarm; 
       <CardHead
         icon={Users}
         title="Specialist team"
-        description={<>{humanize(swarm.stage)} stage, started {formatAbsolute(swarm.started_at)} · the host chose the team; reports are model-written and unverified</>}
+        description={<>{humanize(swarm.stage)} stage, started {formatAbsolute(swarm.started_at)}</>}
       />
       <CardContent className="space-y-3">
         {!swarm.engaged ? (

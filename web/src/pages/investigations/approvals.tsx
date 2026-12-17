@@ -47,7 +47,6 @@ export function ApprovalsPage() {
       <BackLink to="/investigations" className="mb-4">Investigations</BackLink>
       <PageHeader
         title="Approvals"
-        description="Requests for deeper analysis that policy says a person must approve. Approving gives permission to try: the runtime re-checks policy, egress, provider status and budget when it dispatches."
       />
       {refused || !access.can('approve_escalations') ? (
         <Alert tone="neutral" className="mb-3" data-testid="cannot-decide">

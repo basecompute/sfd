@@ -8,8 +8,8 @@ import * as S from '@/api/schemas';
 import { useAccess } from '@/app/auth';
 import { toast } from '@/app/toast';
 import { useDocumentTitle } from '@/app/title';
-import { DataRegion } from '@/components/data-region';
-import { NotAvailable, PageHeader } from '@/components/page';
+import { DataRegion, RegionFreshness } from '@/components/data-region';
+import { NotAvailable, PageHeader, PageStatus, pageHeaderWithStatus } from '@/components/page';
 import { SafeText } from '@/components/safe-text';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -175,11 +175,11 @@ export function EgressPage() {
   }
   return (
     <>
-      <PageHeader
-        title="Egress policy"
-        description="Where SFD itself may connect: sources it pulls from, outputs, model providers. Every new or broader rule lets data leave by another path."
-      />
-      <DataRegion query={policy} label="Egress policy">
+      <PageHeader title="Egress policy" className={pageHeaderWithStatus} />
+      <PageStatus>
+        <RegionFreshness query={policy} />
+      </PageStatus>
+      <DataRegion query={policy} label="Egress policy" hideFreshness>
         {(p) => (
           <DataRegion query={types} label="Egress rule schema" hideFreshness>
             {(t) => {

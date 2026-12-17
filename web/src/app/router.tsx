@@ -251,12 +251,6 @@ const accountRoute = createRoute({
   component: lazyRouteComponent(() => import('@/pages/account'), 'AccountPage'),
 });
 
-const gettingStartedRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: '/getting-started',
-  component: lazyRouteComponent(() => import('@/pages/getting-started'), 'GettingStartedPage'),
-});
-
 const routeTree = rootRoute.addChildren([
   setupRoute,
   signInRoute,
@@ -285,7 +279,6 @@ const routeTree = rootRoute.addChildren([
     runtimeRoute,
     settingsRoute.addChildren([settingsIndexRoute, settingsUsersRoute, settingsTokensRoute, settingsConfigRoute, settingsEgressRoute, settingsAuditRoute]),
     accountRoute,
-    gettingStartedRoute,
   ]),
 ]);
 

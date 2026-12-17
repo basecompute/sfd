@@ -23,7 +23,6 @@ export function CoverageSummary({ title }: { title: string }) {
         as="h2"
         icon={ShieldQuestion}
         title={title}
-        description="An empty list is not an all-clear. Findings only come from telemetry that arrives and detectors that can run."
       />
       <CardContent className="pt-1">
         {q.isPending && access.has('overview') ? (

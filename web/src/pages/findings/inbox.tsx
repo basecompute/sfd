@@ -33,7 +33,7 @@ import {
   StatusBadge,
   statusLabel,
 } from '@/components/indicators';
-import { PageHeader } from '@/components/page';
+import { PageHeader, PageStatus, pageHeaderWithStatus } from '@/components/page';
 import { Menu } from '@/components/popover';
 import { FilterMenu } from '@/components/ui/filter-menu';
 import { cardSurface } from '@/components/ui/card';
@@ -42,7 +42,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { FilterSelect } from '@/components/ui/filter-select';
-import { Kbd, ResetButton, ToggleChip, Toolbar, ToolbarRow, ToolbarSearch } from '@/components/ui/toolbar';
+import { Kbd, ResetButton, ToggleChip, Toolbar, ToolbarSearch } from '@/components/ui/toolbar';
 import { CoverageSummary } from '@/features/coverage-summary';
 import { ACTIONS, availableActions, useFindingActions, type FindingAction } from '@/features/findings/actions';
 import { DISPOSITION_FILTERS, DispositionBadge, dispositionParam, dispositionState, PRIORITIES, PriorityBadge } from '@/features/findings/disposition';
@@ -123,28 +123,22 @@ export function FindingsInboxPage() {
     <>
       <PageHeader
         title="Findings"
-        description="Triage what the runtime found. New findings appear live; your place in the list never moves under you."
+        className={pageHeaderWithStatus}
         actions={
           <ToggleChip checked={paged} onChange={setPaged} data-testid="paged-toggle" title="A plain, paginated table with every row of the page in the document: best with screen readers">
             Paged list
           </ToggleChip>
         }
       />
-      <Filters
-        search={search}
-        setSearch={setSearch}
-        packsSeen={latest}
-        status={
-          <>
-            <span className="text-xs text-fg-muted" aria-live="polite">
-              {q.data
-                ? `${String(rows.length)} shown${search.external === 'pending' ? ' with an external report to confirm, among the loaded findings' : ''}${q.hasNextPage ? ' (more available)' : ''}`
-                : null}
-            </span>
-            <RegionFreshness query={q} />
-          </>
-        }
-      />
+      <PageStatus>
+        <span aria-live="polite">
+          {q.data
+            ? `${String(rows.length)} shown${search.external === 'pending' ? ' with an external report to confirm, among the loaded findings' : ''}${q.hasNextPage ? ' (more available)' : ''}`
+            : null}
+        </span>
+        <RegionFreshness query={q} />
+      </PageStatus>
+      <Filters search={search} setSearch={setSearch} packsSeen={latest} />
       <DataRegion query={q} label="Findings list" hideFreshness>
         {() => (
           <>
@@ -208,13 +202,10 @@ function Filters({
   search,
   setSearch,
   packsSeen,
-  status,
 }: {
   search: FindingsSearch;
   setSearch: (p: Partial<FindingsSearch>) => void;
   packsSeen: S.Finding[] | undefined;
-  /** The count and "Updated …" stamp, placed at the end of the bar, before Sort. */
-  status: React.ReactNode;
 }) {
   const display = useDisplay();
   const [text, setText] = React.useState(search.q ?? '');
@@ -240,9 +231,73 @@ function Filters({
   );
 
   return (
-    <Toolbar label="Filter findings" className="flex-col items-stretch">
-      {/* View controls: what to look in and how it is ordered. */}
-      <ToolbarRow>
+    <Toolbar label="Filter findings">
+      {/* Filter and each filter in force at the left; search, status and sort at the right, centred on one row. */}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+        <FilterMenu
+          facets={[
+            { id: 'severity', label: 'Severity', icon: TriangleAlert, value: search.severity, onChange: (v) => setSearch({ severity: v }), options: SEVERITIES.map((sv) => ({ value: sv, label: <SeverityBadge value={sv} quiet />, text: severityLabel(sv) })) },
+            { id: 'confidence', label: 'Confidence', icon: Gauge, value: search.confidence, onChange: (v) => setSearch({ confidence: v }), options: CONFIDENCE_LEVELS.map((c) => ({ value: c, label: humanize(c) })) },
+            { id: 'analysis', label: 'Analysis', icon: Sparkles, value: search.analysis, onChange: (v) => setSearch({ analysis: v }), options: ANALYSIS_STATES.map((a) => ({ value: a, label: <AnalysisBadge value={a} quiet />, text: humanize(a) })) },
+            {
+              id: 'pack',
+              label: 'Pack',
+              icon: Package,
+              value: search.pack,
+              onChange: (v) => setSearch({ pack: v }),
+              options: packIds.map((p) => ({ value: p, label: display.packLabel(p) })),
+              note:
+                packIds.length === 0
+                  ? 'Packs appear here once findings are loaded.'
+                  : (search.pack ?? []).some((p) => display.filterableFields(p).length)
+                    ? `Fields these packs declare: ${(search.pack ?? []).flatMap((p) => display.filterableFields(p)).join(', ')} (visible in evidence; findings cannot be filtered by them).`
+                    : undefined,
+            },
+            {
+              id: 'disposition',
+              label: 'Likely benign',
+              icon: ShieldCheck,
+              value: search.disposition,
+              onChange: (v) => setSearch({ disposition: v }),
+              options: DISPOSITION_FILTERS.map((d) => ({ value: d, label: d === 'none' ? 'Not marked' : d === 'unconfirmed' ? 'Marked, unconfirmed' : d === 'confirmed' ? 'Confirmed by an operator' : 'Mark cleared' })),
+            },
+            { id: 'priority', label: 'Priority', icon: Flag, value: search.priority, onChange: (v) => setSearch({ priority: v }), options: PRIORITIES.map((p) => ({ value: p, label: humanize(p) })), note: 'Priority is low while a likely-benign mark is in force.' },
+            {
+              id: 'range',
+              label: 'Updated',
+              icon: CalendarDays,
+              single: true,
+              value: search.range ? [search.range] : undefined,
+              onChange: (v) => setSearch({ range: !v || v[0] === 'all' ? undefined : (v[0] as FindingsSearch['range']) }),
+              options: [{ value: 'all', label: 'Any time' }, ...TIME_RANGES],
+            },
+          ]}
+          toggles={[
+            { id: 'test', label: 'Include test findings', chip: 'Test findings included', checked: search.test === 'include', onChange: (on) => setSearch({ test: on ? 'include' : undefined }) },
+            { id: 'external', label: 'External reports to confirm', checked: search.external === 'pending', onChange: (on) => setSearch({ external: on ? 'pending' : undefined }), 'data-testid': 'filter-external' },
+          ]}
+        />
+        {(search.entity_type && search.entity_id) || search.type ? (
+          <>
+            {search.entity_type && search.entity_id ? (
+              <FilterChip label={`${display.entityTypeLabel(search.entity_type)} ${neutralize(search.entity_id, { singleLine: true })}`} onRemove={() => setSearch({ entity_type: undefined, entity_id: undefined })} />
+            ) : null}
+            {search.type?.map((t) => (
+              <FilterChip key={t} label={`Type: ${display.findingTypeLabel(t)}`} onRemove={() => setSearch({ type: search.type?.filter((x) => x !== t) })} />
+            ))}
+          </>
+        ) : null}
+        {anyFilter ? (
+          <ResetButton
+            onClick={() =>
+              setSearch({ q: undefined, status: undefined, severity: undefined, confidence: undefined, analysis: undefined, pack: undefined, type: undefined, entity_id: undefined, entity_type: undefined, range: undefined, sort: undefined, test: undefined, external: undefined, disposition: undefined, priority: undefined })
+            }
+          >
+            Clear filters
+          </ResetButton>
+        ) : null}
+      </div>
+      <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
         <ToolbarSearch id="f-q" label="Search title or summary" data-page-search="" value={text} maxLength={200} onChange={(e) => setText(e.target.value)} />
         <FilterSelect
           id="f-status"
@@ -253,7 +308,6 @@ function Filters({
           options={[{ value: 'active', label: 'Active' }, { value: 'all', label: 'All statuses' }, ...FINDING_STATUSES.map((st) => ({ value: st, label: statusLabel(st) }))]}
           title="Active: open, acknowledged or investigating"
         />
-        <div className="order-last flex w-full flex-wrap items-center gap-x-3 gap-y-1 sm:order-none sm:ml-auto sm:w-auto">{status}</div>
         <FilterSelect
           id="f-sort"
           label="Sort"
@@ -266,74 +320,7 @@ function Filters({
             { value: 'created_desc', label: 'Newest first' },
           ]}
         />
-      </ToolbarRow>
-      {/* Filters: "Filter" first, then each filter in force, wrapping within this row only; "Clear filters" stays at its right. */}
-      <ToolbarRow className="flex-nowrap items-start">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <FilterMenu
-            facets={[
-              { id: 'severity', label: 'Severity', icon: TriangleAlert, value: search.severity, onChange: (v) => setSearch({ severity: v }), options: SEVERITIES.map((sv) => ({ value: sv, label: <SeverityBadge value={sv} quiet />, text: severityLabel(sv) })) },
-              { id: 'confidence', label: 'Confidence', icon: Gauge, value: search.confidence, onChange: (v) => setSearch({ confidence: v }), options: CONFIDENCE_LEVELS.map((c) => ({ value: c, label: humanize(c) })) },
-              { id: 'analysis', label: 'Analysis', icon: Sparkles, value: search.analysis, onChange: (v) => setSearch({ analysis: v }), options: ANALYSIS_STATES.map((a) => ({ value: a, label: <AnalysisBadge value={a} quiet />, text: humanize(a) })) },
-              {
-                id: 'pack',
-                label: 'Pack',
-                icon: Package,
-                value: search.pack,
-                onChange: (v) => setSearch({ pack: v }),
-                options: packIds.map((p) => ({ value: p, label: display.packLabel(p) })),
-                note:
-                  packIds.length === 0
-                    ? 'Packs appear here once findings are loaded.'
-                    : (search.pack ?? []).some((p) => display.filterableFields(p).length)
-                      ? `Fields these packs declare: ${(search.pack ?? []).flatMap((p) => display.filterableFields(p)).join(', ')} (visible in evidence; findings cannot be filtered by them).`
-                      : undefined,
-              },
-              {
-                id: 'disposition',
-                label: 'Likely benign',
-                icon: ShieldCheck,
-                value: search.disposition,
-                onChange: (v) => setSearch({ disposition: v }),
-                options: DISPOSITION_FILTERS.map((d) => ({ value: d, label: d === 'none' ? 'Not marked' : d === 'unconfirmed' ? 'Marked, unconfirmed' : d === 'confirmed' ? 'Confirmed by an operator' : 'Mark cleared' })),
-              },
-              { id: 'priority', label: 'Priority', icon: Flag, value: search.priority, onChange: (v) => setSearch({ priority: v }), options: PRIORITIES.map((p) => ({ value: p, label: humanize(p) })), note: 'Priority is low while a likely-benign mark is in force.' },
-              {
-                id: 'range',
-                label: 'Updated',
-                icon: CalendarDays,
-                single: true,
-                value: search.range ? [search.range] : undefined,
-                onChange: (v) => setSearch({ range: !v || v[0] === 'all' ? undefined : (v[0] as FindingsSearch['range']) }),
-                options: [{ value: 'all', label: 'Any time' }, ...TIME_RANGES],
-              },
-            ]}
-            toggles={[
-              { id: 'test', label: 'Include test findings', chip: 'Test findings included', checked: search.test === 'include', onChange: (on) => setSearch({ test: on ? 'include' : undefined }) },
-              { id: 'external', label: 'External reports to confirm', checked: search.external === 'pending', onChange: (on) => setSearch({ external: on ? 'pending' : undefined }), 'data-testid': 'filter-external' },
-            ]}
-          />
-          {(search.entity_type && search.entity_id) || search.type ? (
-            <>
-              {search.entity_type && search.entity_id ? (
-                <FilterChip label={`${display.entityTypeLabel(search.entity_type)} ${neutralize(search.entity_id, { singleLine: true })}`} onRemove={() => setSearch({ entity_type: undefined, entity_id: undefined })} />
-              ) : null}
-              {search.type?.map((t) => (
-                <FilterChip key={t} label={`Type: ${display.findingTypeLabel(t)}`} onRemove={() => setSearch({ type: search.type?.filter((x) => x !== t) })} />
-              ))}
-            </>
-          ) : null}
-        </div>
-        {anyFilter ? (
-          <ResetButton
-            onClick={() =>
-              setSearch({ q: undefined, status: undefined, severity: undefined, confidence: undefined, analysis: undefined, pack: undefined, type: undefined, entity_id: undefined, entity_type: undefined, range: undefined, sort: undefined, test: undefined, external: undefined, disposition: undefined, priority: undefined })
-            }
-          >
-            Clear filters
-          </ResetButton>
-        ) : null}
-      </ToolbarRow>
+      </div>
     </Toolbar>
   );
 }

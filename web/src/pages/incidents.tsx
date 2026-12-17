@@ -7,10 +7,10 @@ import { incident, incidentsInfinite, useCursorRestart } from '@/api/queries';
 import type * as S from '@/api/schemas';
 import { NotFoundOrNoAccess } from '@/app/route-states';
 import { useDocumentTitle } from '@/app/title';
-import { DataRegion, EmptyState } from '@/components/data-region';
+import { DataRegion, EmptyState, RegionFreshness } from '@/components/data-region';
 import { ClassificationBadge, Pill, SeverityBadge, StatusBadge } from '@/components/indicators';
 import { BackLink } from '@/components/back-link';
-import { PageHeader, Properties } from '@/components/page';
+import { PageHeader, PageStatus, pageHeaderWithStatus, Properties } from '@/components/page';
 import { SafeText } from '@/components/safe-text';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHead } from '@/components/ui/card';
@@ -40,13 +40,14 @@ export function IncidentsPage() {
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
   return (
     <>
-      <PageHeader
-        title="Incidents"
-        description="Open findings that share an entity or an indicator close together in time are linked into an incident. Linking never merges or changes a finding."
-      />
+      <PageHeader title="Incidents" className={pageHeaderWithStatus} />
+      <PageStatus>
+        <RegionFreshness query={q} />
+      </PageStatus>
       <DataRegion
         query={q}
         label="Incidents"
+        hideFreshness
         isEmpty={() => items.length === 0 && !q.hasNextPage}
         empty={
           <EmptyState icon={Waypoints} title="No incidents.">
@@ -162,7 +163,7 @@ function IncidentView({ d }: { d: S.IncidentDetail }) {
         </CardContent>
       </Card>
       <Card>
-        <CardHead title="Member findings" description="Each finding keeps its own severity, status and evidence" />
+        <CardHead title="Member findings" />
         <CardContent>
           <Table>
             <caption className="sr-only">Member findings and why each was linked</caption>

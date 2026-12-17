@@ -2,7 +2,7 @@
 import { NotFoundOrNoAccess } from '@/app/route-states';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { Boxes } from 'lucide-react';
+import { Boxes, Tag } from 'lucide-react';
 import * as React from 'react';
 import { ApiError, describeError, isInvalidCursor } from '@/api/errors';
 import { qk } from '@/api/keys';
@@ -13,11 +13,12 @@ import { useDocumentTitle } from '@/app/title';
 import { DataRegion, EmptyState, ErrorPanel, RegionFreshness } from '@/components/data-region';
 import { ClassificationBadge, Pill } from '@/components/indicators';
 import { BackLink } from '@/components/back-link';
-import { PageHeader, Properties, SectionLabel } from '@/components/page';
+import { PageHeader, PageStatus, pageHeaderWithStatus, Properties, SectionLabel } from '@/components/page';
 import { LongText, SafeText } from '@/components/safe-text';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHead } from '@/components/ui/card';
-import { FilterInput, ResetButton, Toolbar, ToolbarRow, ToolbarSearch } from '@/components/ui/toolbar';
+import { FilterMenu } from '@/components/ui/filter-menu';
+import { ResetButton, Toolbar, ToolbarSearch } from '@/components/ui/toolbar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TBody, TD, TH, THead, TR, rowLink } from '@/components/ui/table';
 import { EntityLink, FindingList } from '@/features/findings/components';
@@ -32,8 +33,20 @@ export function EntitiesPage() {
   const navigate = useNavigate({ from: '/entities' });
   const display = useDisplay();
   const now = useNow();
-  const [type, setType] = React.useState(search.type ?? '');
   const [text, setText] = React.useState(search.q ?? '');
+  React.useEffect(() => setText(search.q ?? ''), [search.q]);
+  // Search as you type, as on Findings: the address changes once typing pauses.
+  React.useEffect(() => {
+    const t = setTimeout(() => {
+      if ((search.q ?? '') !== text.trim()) void navigate({ search: (s) => ({ ...s, q: text.trim() || undefined }), replace: true });
+    }, 300);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text]);
+  const typeOptions = React.useMemo(() => {
+    const known = display.entityTypes().map(([value, label]) => ({ value, label }));
+    return search.type && !known.some((o) => o.value === search.type) ? [{ value: search.type, label: display.entityTypeLabel(search.type) }, ...known] : known;
+  }, [display, search.type]);
   const params = React.useMemo(() => ({ ...(search.type ? { type: search.type } : {}), ...(search.q ? { q: search.q } : {}) }), [search.type, search.q]);
   const q = useInfiniteQuery(entities(params));
   useCursorRestart(q.data?.pages, entities(params).queryKey);
@@ -41,30 +54,29 @@ export function EntitiesPage() {
 
   return (
     <>
-      <PageHeader title="Entities" description="Hosts, accounts, services, nodes, devices and any other subject a pack observes." />
-      <Toolbar label="Search entities" className="flex-col items-stretch" onSubmit={() => void navigate({ search: { type: type.trim() || undefined, q: text.trim() || undefined } })}>
-        <ToolbarRow>
-          <ToolbarSearch id="e-q" label="Identifier starts with" data-page-search="" value={text} onChange={(e) => setText(e.target.value)} maxLength={512} />
-          <Button type="submit" variant="secondary">
-            Search
-          </Button>
-          <RegionFreshness query={q} className="sm:ml-auto" />
-        </ToolbarRow>
-        <ToolbarRow className="flex-nowrap items-start">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-            <FilterInput id="e-type" label="Type" value={type} onChange={(e) => setType(e.target.value)} placeholder="Any type" maxLength={128} list="entity-types" />
-            <datalist id="entity-types">
-              {display.entityTypes().map(([t, l]) => (
-                <option key={t} value={t}>
-                  {l}
-                </option>
-              ))}
-            </datalist>
-          </div>
+      <PageHeader title="Entities" className={pageHeaderWithStatus} />
+      <PageStatus>
+        <RegionFreshness query={q} />
+      </PageStatus>
+      {/* Filters at the left, the search box at the right, centred on one row. */}
+      <Toolbar label="Search entities">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <FilterMenu
+            facets={[
+              {
+                id: 'type',
+                label: 'Type',
+                icon: Tag,
+                single: true,
+                value: search.type ? [search.type] : undefined,
+                onChange: (v) => void navigate({ search: (s) => ({ ...s, type: v?.[0] || undefined }), replace: true }),
+                options: [{ value: '', label: 'Any type' }, ...typeOptions],
+              },
+            ]}
+          />
           {search.type || search.q ? (
             <ResetButton
               onClick={() => {
-                setType('');
                 setText('');
                 void navigate({ search: {} });
               }}
@@ -72,7 +84,8 @@ export function EntitiesPage() {
               Clear filters
             </ResetButton>
           ) : null}
-        </ToolbarRow>
+        </div>
+        <ToolbarSearch id="e-q" label="Identifier starts with" data-page-search="" value={text} onChange={(e) => setText(e.target.value)} maxLength={512} />
       </Toolbar>
       <DataRegion
         query={q}
@@ -253,7 +266,7 @@ function EntityView({ d }: { d: S.EntityDetail }) {
         </Card>
       </div>
       <Card>
-        <CardHead title="Relationships" description="Inferred relationships show their confidence; ambiguous identities are never merged." />
+        <CardHead title="Relationships" />
         <CardContent>
           {e.relationships.length === 0 && d.incoming_relationships.length === 0 ? (
             <p className="text-sm text-fg-muted">No relationships recorded.</p>

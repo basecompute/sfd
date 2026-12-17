@@ -8,7 +8,7 @@ import { canSeeApprovals, useAccess } from '@/app/auth';
 import { useDocumentTitle } from '@/app/title';
 import { DataRegion, EmptyState, RegionFreshness } from '@/components/data-region';
 import { AnalysisBadge, Pill } from '@/components/indicators';
-import { PageHeader } from '@/components/page';
+import { PageHeader, PageStatus, pageHeaderWithStatus } from '@/components/page';
 import { SafeText } from '@/components/safe-text';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { FilterMenu } from '@/components/ui/filter-menu';
@@ -50,25 +50,13 @@ export function InvestigationsPage() {
 
   return (
     <>
-      <PageHeader
-        title="Investigations"
-        description="Bounded, auditable analyses of findings. A model's dismissal never closes or lowers a finding; it is recorded as an unconfirmed assessment."
-        actions={
-          canSeeApprovals(access) && access.has('escalations') ? (
-            <Link to="/investigations/approvals" className={cn(buttonVariants({ variant: 'secondary' }), 'no-underline')}>
-              <ShieldQuestion aria-hidden="true" /> Approvals queue
-            </Link>
-          ) : undefined
-        }
-      />
+      <PageHeader title="Investigations" className={pageHeaderWithStatus} />
+      <PageStatus>
+        <span aria-live="polite">{q.data ? `${String(items.length)} shown${q.hasNextPage ? ' (more available)' : ''}` : null}</span>
+        <RegionFreshness query={q} />
+      </PageStatus>
       <Toolbar label="Filter investigations" className="flex-col items-stretch">
-        <ToolbarRow>
-          <span className="text-xs text-fg-muted sm:ml-auto" aria-live="polite">
-            {q.data ? `${String(items.length)} shown${q.hasNextPage ? ' (more available)' : ''}` : null}
-          </span>
-          <RegionFreshness query={q} />
-        </ToolbarRow>
-        <ToolbarRow className="flex-nowrap items-start">
+        <ToolbarRow className="flex-nowrap items-center">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             <FilterMenu
               facets={[
@@ -89,6 +77,11 @@ export function InvestigationsPage() {
             <ResetButton onClick={() => set({ status: undefined, waiting: undefined, trigger: undefined, range: undefined, sampled: undefined, finding: undefined })}>
               Clear filters
             </ResetButton>
+          ) : null}
+          {canSeeApprovals(access) && access.has('escalations') ? (
+            <Link to="/investigations/approvals" className={cn(buttonVariants({ variant: 'secondary' }), 'no-underline')}>
+              <ShieldQuestion aria-hidden="true" /> Approvals queue
+            </Link>
           ) : null}
         </ToolbarRow>
       </Toolbar>

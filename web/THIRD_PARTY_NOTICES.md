@@ -31,3 +31,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Simple Icons
+
+The vendor marks in `src/components/logos.tsx` (NVIDIA, OpenTelemetry, Prometheus, PagerDuty,
+Splunk, Opsgenie, Elasticsearch, Jira) are path data from [Simple Icons](https://simpleicons.org)
+16.41.0, released under CC0-1.0; the OpenTelemetry mark is CC-BY-4.0 (the Cloud Native Computing
+Foundation). The marks are trademarks of their owners and are used only to identify the products.

@@ -1,41 +1,6 @@
 import { chooseVariants, fillRequired } from './support/forms';
 import { axe, BACKEND, control, expect, mockOnly, SEED, signIn, test, shot } from './support/test';
 
-test('setup checklist: the end-to-end synthetic check runs and its finding is shown as a Test, out of totals @tablet', async ({ page }) => {
-  await signIn(page, 'admin');
-  await page.goto('/');
-  const before = await page.getByText('Open findings', { exact: true }).locator('..').locator('div').nth(1).textContent();
-  await page.goto('/getting-started');
-  const panel = page.getByTestId('synthetic-check');
-  await panel.getByRole('button', { name: 'Run the end-to-end check' }).click();
-  await expect(panel).toHaveAttribute('data-phase', 'found', { timeout: 30_000 });
-  await expect(panel).toContainText('The pipeline produced the synthetic finding');
-  await expect(page.getByRole('heading', { name: /Verify an end-to-end synthetic finding/ }).locator('..')).toContainText('Done');
-  await panel.getByRole('link', { name: 'open it' }).click();
-  await expect(page.getByTestId('synthetic-banner')).toBeVisible();
-  await expect(page.locator('header').getByText('Test', { exact: true }).first()).toBeVisible();
-  await page.goto('/findings?status=all');
-  await expect(page.locator('tr', { hasText: '[SYNTHETIC TEST]' })).toHaveCount(0);
-  await page.getByRole('button', { name: /^Filter/ }).click();
-  await page.getByLabel('Include test findings').check();
-  await expect(page).toHaveURL(/test=include/);
-  await expect(page.locator('tr', { hasText: '[SYNTHETIC TEST]' }).getByText('Test', { exact: true })).toBeVisible();
-  await page.goto('/');
-  await expect(page.getByTestId('synthetic-excluded')).toContainText('Test findings from the end-to-end check are not counted here');
-  const after = await page.getByText('Open findings', { exact: true }).locator('..').locator('div').nth(1).textContent();
-  expect(after).toBe(before);
-});
-
-test('setup checklist: a runtime without the synthetic check shows the step as unavailable', async ({ page, request }) => {
-  mockOnly('needs a runtime that answers 501');
-  await control(request, 'synthetic-unsupported');
-  await signIn(page, 'admin');
-  await page.goto('/getting-started');
-  await page.getByTestId('synthetic-check').getByRole('button', { name: 'Run the end-to-end check' }).click();
-  await expect(page.getByRole('heading', { name: /Verify an end-to-end synthetic finding/ }).locator('..')).toContainText('Not yet available in this build');
-  await expect(page.getByText(/cannot run the end-to-end check/)).toBeVisible();
-});
-
 test('guided output form: secret fields take references only; leaving the trust boundary must be acknowledged', async ({ page }) => {
   await signIn(page, 'admin');
   await page.goto('/integrations');
@@ -670,7 +635,6 @@ test('new health kinds read plainly; an unresolved investigator says the pack is
   await expect(unresolved.getByTestId('investigation-unresolved')).toContainText('Findings of network-security are not being analysed.');
   await expect(unresolved.getByTestId('line-to-add')).toHaveText('investigations.pack_scopes: {network-security: [zeek.conn]}');
   const workers = page.getByTestId('runtime-workers');
-  await expect(workers.getByTestId('worker-isolation')).toContainText('process isolation, not a sandbox');
   await expect(workers.locator('[data-worker="py-dga"]')).toContainText('Did not start: exited with status 1 before the handshake');
   await expect(workers.locator('[data-worker="py-dga"]')).toContainText("ModuleNotFoundError: No module named 'sfd_sdk'");
   await expect(workers.locator('[data-worker="go-beacon"]')).toContainText('pid 4242 · 1 restart · 1834 calls, 2 failed');

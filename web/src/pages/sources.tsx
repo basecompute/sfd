@@ -11,10 +11,11 @@ import { coverage, health, packs, source, sources } from '@/api/queries';
 import * as S from '@/api/schemas';
 import { useAccess } from '@/app/auth';
 import { useDocumentTitle } from '@/app/title';
-import { DataRegion, EmptyState, ErrorPanel } from '@/components/data-region';
+import { DataRegion, EmptyState, ErrorPanel, RegionFreshness } from '@/components/data-region';
 import { ClassificationBadge, HealthBadge } from '@/components/indicators';
 import { BackLink } from '@/components/back-link';
-import { NotAvailable, PageHeader, Properties, SectionLabel } from '@/components/page';
+import { NotAvailable, PageHeader, PageStatus, pageHeaderWithStatus, Properties, SectionLabel } from '@/components/page';
+import { BrandLogo, brandOf } from '@/components/logos';
 import { LongText, SafeText } from '@/components/safe-text';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -62,13 +63,16 @@ export function SourcesPage() {
     <>
       <PageHeader
         title="Sources"
-        description="Where telemetry comes from, whether it is arriving, and what it feeds."
+        className={pageHeaderWithStatus}
         actions={
           <Button onClick={() => setAdding(true)} disabled={baseRevision === undefined}>
             <Plus aria-hidden="true" /> Add source
           </Button>
         }
       />
+      <PageStatus>
+        <RegionFreshness query={q} />
+      </PageStatus>
       <CreateResourceDialog kind="sources" open={adding} onClose={() => setAdding(false)} baseRevision={baseRevision} />
       {gaps ? (
         <Alert tone="warn" className="mb-3">
@@ -87,9 +91,10 @@ export function SourcesPage() {
       <DataRegion
         query={q}
         label="Sources"
+        hideFreshness
         isEmpty={(d) => d.items.length === 0}
         empty={
-          <EmptyState icon={Database} title="No sources configured." action={<Link to="/getting-started">Open the setup checklist</Link>}>
+          <EmptyState icon={Database} title="No sources configured.">
             Nothing is being monitored until a source is connected.
           </EmptyState>
         }
@@ -115,10 +120,15 @@ export function SourcesPage() {
                 return (
                   <TR key={s.id}>
                     <TD className="whitespace-nowrap">
-                      <Link to="/sources/$sourceId" params={{ sourceId: s.id }} className={rowLink}>
-                        <SafeText value={s.id} mono max={60} expandable={false} />
-                      </Link>
-                      <span className="block text-xs text-fg-muted">{s.type}</span>
+                      <div className="flex items-center gap-3">
+                        <BrandLogo brand={brandOf(s.type, s.id)} className="size-8" />
+                        <div className="min-w-0">
+                          <Link to="/sources/$sourceId" params={{ sourceId: s.id }} className={rowLink}>
+                            <SafeText value={s.id} mono max={60} expandable={false} />
+                          </Link>
+                          <span className="block text-xs text-fg-muted">{s.type}</span>
+                        </div>
+                      </div>
                     </TD>
                     <TD>
                       <SourceModeBadge mode={s.mode} />
@@ -174,7 +184,12 @@ export function SourceDetailPage() {
         {(s) => (
           <div className="space-y-4">
             <PageHeader
-              title={<SafeText value={s.id} mono />}
+              title={
+                <span className="flex items-center gap-3">
+                  <BrandLogo brand={brandOf(s.type, s.id)} className="size-10" />
+                  <SafeText value={s.id} mono />
+                </span>
+              }
               meta={
                 <>
                   <SourceModeBadge mode={s.mode} />
@@ -233,7 +248,7 @@ export function SourceDetailPage() {
                 </CardContent>
               </Card>
               <Card>
-                <CardHead title="Configuration" description="Secrets are shown as references only" />
+                <CardHead title="Configuration" />
                 <CardContent>
                   <LongText value={s.config} mono label="Source configuration" />
                 </CardContent>

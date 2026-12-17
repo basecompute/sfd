@@ -10,8 +10,8 @@ import { configRevision, configRevisions, currentConfig } from '@/api/queries';
 import * as S from '@/api/schemas';
 import { useDocumentTitle } from '@/app/title';
 import { toast } from '@/app/toast';
-import { DataRegion, ErrorPanel } from '@/components/data-region';
-import { PageHeader, Properties, SectionLabel } from '@/components/page';
+import { DataRegion, ErrorPanel, RegionFreshness } from '@/components/data-region';
+import { PageHeader, PageStatus, pageHeaderWithStatus, Properties, SectionLabel } from '@/components/page';
 import { LongText, SafeText } from '@/components/safe-text';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -36,7 +36,10 @@ export function ConfigurationPage() {
   const fileOnly = [...new Set([...(current.data?.file_only_sections ?? []), ...(current.data?.file_only_settings ?? [])])];
   return (
     <>
-      <PageHeader title="Configuration revisions" description="Every configuration change is a numbered revision with its author and comment. Rolling back creates a new revision." />
+      <PageHeader title="Configuration revisions" className={pageHeaderWithStatus} />
+      <PageStatus>
+        <RegionFreshness query={list} />
+      </PageStatus>
       {fileOnly.length ? (
         <Alert tone="neutral" className="mb-6" data-testid="file-only-sections">
           <Lock aria-hidden="true" />

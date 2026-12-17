@@ -8,7 +8,7 @@ import { audit } from '@/api/queries';
 import * as S from '@/api/schemas';
 import { useDocumentTitle } from '@/app/title';
 import { DataRegion, ErrorPanel, RegionFreshness } from '@/components/data-region';
-import { PageHeader } from '@/components/page';
+import { PageHeader, PageStatus, pageHeaderWithStatus } from '@/components/page';
 import { LongText, SafeText } from '@/components/safe-text';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -32,15 +32,16 @@ export function AuditPage() {
   const verify = useMutation({ mutationFn: () => call(api.GET('/v1/audit/verify'), S.AuditVerification) });
   return (
     <>
-      <PageHeader
-        title="Audit log"
-        description="Append-only record of configuration changes, finding revisions, deliveries, feedback and access changes. Each record includes the hash of its predecessor."
+      <PageHeader title="Audit log" className={pageHeaderWithStatus} />
+      <PageStatus
         actions={
           <Button variant="secondary" onClick={() => verify.mutate()} disabled={verify.isPending}>
             <ShieldCheck aria-hidden="true" /> {verify.isPending ? 'Verifying…' : 'Verify chain'}
           </Button>
         }
-      />
+      >
+        <RegionFreshness query={q} />
+      </PageStatus>
       <div role="status" aria-live="polite">
         {verify.data ? (
           verify.data.intact ? (
@@ -62,7 +63,7 @@ export function AuditPage() {
         ) : null}
       </div>
       {verify.isError ? <ErrorPanel error={verify.error} what="the verification result" onRetry={() => verify.mutate()} /> : null}
-      {/* The same two-row bar as the lists: search and the "Updated" stamp, then the filters. */}
+      {/* The same two-row bar as the lists: search, then the filters. */}
       <Toolbar
         label="Filter audit records"
         className="flex-col items-stretch"
@@ -79,7 +80,6 @@ export function AuditPage() {
             title="The exact target, e.g. finding/fnd_123"
             className="sm:w-80 lg:w-80"
           />
-          <RegionFreshness query={q} className="whitespace-nowrap sm:ml-auto" />
         </ToolbarRow>
         <ToolbarRow className="flex-nowrap items-start">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">

@@ -1,7 +1,6 @@
 import { ApiError } from '@/api/errors';
 import { NotFoundOrNoAccess } from '@/app/route-states';
 import { costText } from '@/features/investigations/cost';
-import { DemoInferenceNote } from '@/features/demo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
 import { CircleAlert, Crosshair, Eye, Gauge, Layers, ListOrdered, Octagon, Puzzle, Scale, Telescope } from 'lucide-react';
@@ -179,7 +178,6 @@ function InvestigationView({ d }: { d: S.InvestigationDetail }) {
         }
       />
       <OutcomeBanner d={d} />
-      <DemoInferenceNote />
       {gate ? (
         <Alert tone={gate.result === 'denied' || gate.result === 'refused' ? 'danger' : gate.result === 'approval_required' || gate.result === 'queued' ? 'warn' : 'ok'} role="status" data-testid="gate-result">
           <Layers aria-hidden="true" />
@@ -221,7 +219,7 @@ function InvestigationView({ d }: { d: S.InvestigationDetail }) {
           </CardContent>
         </Card>
         <Card>
-          <CardHead icon={Gauge} title="Budget and usage" description="Costs are estimates for control, not billing" />
+          <CardHead icon={Gauge} title="Budget and usage" />
           <CardContent>
             <BudgetTable budget={inv.budget} />
           </CardContent>
@@ -232,7 +230,6 @@ function InvestigationView({ d }: { d: S.InvestigationDetail }) {
           <CardHead
             icon={Scale}
             title="Model assessments"
-            description="Recorded, never applied as a resolution: a dismissal does not close or lower the finding"
           />
           <CardContent className="space-y-3">
             {d.assessments.map((a, i) => (
@@ -258,7 +255,6 @@ function InvestigationView({ d }: { d: S.InvestigationDetail }) {
         <CardHead
           icon={ListOrdered}
           title="Steps"
-          description="Auditable steps: tools, model calls and waits (no prompts or model reasoning are stored)"
         />
         <CardContent>
           {inv.step_records.length === 0 ? (
@@ -358,7 +354,7 @@ export function assessmentKind(kind: string): string {
 export function StageHistory({ stages }: { stages: S.StageView[] }) {
   return (
     <Card>
-      <CardHead icon={Layers} title="Stage history" description="Each request for deeper analysis, the decision and what it used" />
+      <CardHead icon={Layers} title="Stage history" />
       <CardContent>
         {stages.length === 0 ? (
           <p className="text-sm text-fg-muted">No escalations: the analysis stayed at its first stage.</p>
@@ -477,7 +473,6 @@ function Contributions({ items, findingId }: { items: S.StageContribution[]; fin
       <CardHead
         icon={Puzzle}
         title="What each stage contributed"
-        description="The applied draft of each stage, as the finding records it; model-written text is unverified"
       />
       <CardContent className="space-y-4">
         {items.map((c, i) => {

@@ -72,7 +72,21 @@ export function samplingText(s: TailSnapshot, filtered = false): string | null {
   return `Showing a sample: about ${rateText(arriving)} events per second arriving, ${shown} per second shown, ${tail}`;
 }
 
-export function LiveEventsView({ filters, options, compact }: { filters: TailFilters; options?: Omit<TailOptions, 'filters'>; compact?: boolean }) {
+export function LiveEventsView({
+  filters,
+  options,
+  compact,
+  search,
+}: {
+  filters: TailFilters;
+  options?: Omit<TailOptions, 'filters'>;
+  compact?: boolean;
+  /**
+   * The page's own search, when it has one: its box (in the page's filter row) hides rows already shown as you type,
+   * and the page also asks the server for only matching events once typing pauses. The stream bar then has no box of its own.
+   */
+  search?: { value: string; onChange: (value: string) => void };
+}) {
   const { tail, snap } = useLiveTail(filters, options);
   const minute = Math.floor(Date.now() / 60_000);
   const linkContext = React.useMemo<LinkContext>(
@@ -90,7 +104,9 @@ export function LiveEventsView({ filters, options, compact }: { filters: TailFil
   const [following, setFollowing] = React.useState(true);
   const appendedAtPause = React.useRef(0);
   const [expanded, setExpanded] = React.useState<LiveRow | null>(null);
-  const [quick, setQuick] = React.useState('');
+  const [ownQuick, setOwnQuick] = React.useState('');
+  const quick = search ? search.value : ownQuick;
+  const setQuick = search ? search.onChange : setOwnQuick;
   const [copied, setCopied] = React.useState(false);
   const [readMode, setReadMode] = React.useState(false);
 
@@ -228,15 +244,17 @@ export function LiveEventsView({ filters, options, compact }: { filters: TailFil
             </span>
           </span>
           <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-            <ToolbarSearch
-              id="tail-quick"
-              label="Filter shown rows"
-              placeholder="Filter shown rows"
-              value={quick}
-              maxLength={QUICK_FILTER_MAX}
-              onChange={(e) => setQuick(e.target.value.slice(0, QUICK_FILTER_MAX))}
-              className="sm:w-52 lg:w-56"
-            />
+            {search ? null : (
+              <ToolbarSearch
+                id="tail-quick"
+                label="Filter shown rows"
+                placeholder="Filter shown rows"
+                value={quick}
+                maxLength={QUICK_FILTER_MAX}
+                onChange={(e) => setQuick(e.target.value.slice(0, QUICK_FILTER_MAX))}
+                className="sm:w-52 lg:w-56"
+              />
+            )}
             {paused && snap.rows > 0 ? (
               <Button variant="secondary" aria-pressed={readMode} onClick={() => setReadMode((v) => !v)} data-testid="tail-read">
                 <BookOpen aria-hidden="true" /> {readMode ? 'Back to the live list' : `Read all ${fmtInt(snap.rows)} paused rows`}

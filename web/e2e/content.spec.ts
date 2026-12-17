@@ -65,7 +65,7 @@ test('evidence containing markup is shown as text', async ({ page }) => {
 test('runs under the strict CSP across every page without violations', async ({ page }) => {
   // The guard fixture fails the test on any CSP report or in-page violation event.
   await signIn(page, 'admin');
-  const pages = ['/', '/findings', `/findings/${SEED.network}`, `/findings/${SEED.compute}`, '/entities', `/entities/${SEED.entity[0]}/${SEED.entity[1]}`, '/sources', `/sources/${SEED.source}`, '/packs', `/packs/${SEED.pack}`, '/integrations', '/runtime', '/settings/users', '/settings/tokens', '/settings/configuration', '/settings/audit', '/account', '/getting-started'];
+  const pages = ['/', '/findings', `/findings/${SEED.network}`, `/findings/${SEED.compute}`, '/entities', `/entities/${SEED.entity[0]}/${SEED.entity[1]}`, '/sources', `/sources/${SEED.source}`, '/packs', `/packs/${SEED.pack}`, '/integrations', '/runtime', '/settings/users', '/settings/tokens', '/settings/configuration', '/settings/audit', '/account'];
   if (BACKEND === 'mock') pages.push('/monitors/inference-throughput-degradation');
   if (BACKEND === 'real') pages.push('/investigations', '/investigations/approvals', '/inference');
   for (const path of pages) {

@@ -65,7 +65,6 @@ export function ExternalAssertions({ finding, assertions, actions }: { finding: 
         as="h2"
         icon={MessageSquareWarning}
         title="Reports from external systems"
-        description="Claims made by other tools, not verified facts"
       />
       <CardContent className="space-y-3">
         {pending.length ? (

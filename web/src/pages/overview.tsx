@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { HealthProblems } from '@/features/health-problems';
-import { DemoInferenceNote } from '@/features/demo';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { Activity, Blocks, CalendarDays, CircleAlert, CircleCheck, Clock, Database, Grid3x3, OctagonAlert, Radar, ScanSearch, Send, ShieldQuestion, TriangleAlert } from 'lucide-react';
 import * as React from 'react';
@@ -10,7 +9,7 @@ import { useDocumentTitle } from '@/app/title';
 import { Chart } from '@/components/charts/chart';
 import { DataRegion, FreshnessStamp } from '@/components/data-region';
 import { HealthBadge, Pill, SEVERITIES, SeverityBadge, severityLabel, statusLabel } from '@/components/indicators';
-import { PageHeader, Stat, SectionLabel } from '@/components/page';
+import { PageHeader, PageStatus, pageHeaderWithStatus, Stat, SectionLabel } from '@/components/page';
 import { SafeText } from '@/components/safe-text';
 import { Alert } from '@/components/ui/alert';
 import { AccordionItem } from '@/components/ui/accordion';
@@ -49,11 +48,10 @@ export function OverviewPage() {
 
   return (
     <>
-      <PageHeader
-        title="Overview"
-        description="What needs attention now, and how much of the environment is actually being watched."
+      <PageHeader title="Overview" className={pageHeaderWithStatus} />
+      <PageStatus
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <>
             <FilterSelect
               id="ov-range"
               label="Time range"
@@ -74,13 +72,43 @@ export function OverviewPage() {
                 ...(search.pack && !(q.data?.packs ?? []).some((p) => p.id === search.pack) ? [{ value: search.pack, label: search.pack }] : []),
               ]}
             />
-          </div>
+          </>
         }
-      />
+      >
+        {q.data ? <UpdatedLine data={q.data} dataUpdatedAt={q.dataUpdatedAt} /> : null}
+      </PageStatus>
       <DataRegion query={q} label="Overview" hideFreshness>
-        {(data) => <OverviewBody data={data} dataUpdatedAt={q.dataUpdatedAt} />}
+        {(data) => <OverviewBody data={data} />}
       </DataRegion>
     </>
+  );
+}
+
+/** One quiet "updated" status line, not three stamps and a paragraph. */
+function UpdatedLine({ data, dataUpdatedAt }: { data: S.Overview; dataUpdatedAt: number }) {
+  const now = useNow();
+  const display = useDisplay();
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle">
+      <Clock aria-hidden="true" className="size-3" />
+      <span>
+        Updated{' '}
+        <time dateTime={formatIso(data.generated_at)} title={`Computed ${formatAbsolute(data.generated_at)}; fetched ${formatAbsolute(dataUpdatedAt)}`}>
+          {formatRelative(data.generated_at, now)}
+        </time>
+      </span>
+      <span aria-hidden="true">·</span>
+      <span>
+        <span className="sr-only">Range </span>
+        {formatShort(data.from)} – {formatShort(data.to)}
+        {data.pack ? ` · ${display.packLabel(data.pack)}` : ''}
+      </span>
+      <span aria-hidden="true">·</span>
+      <span data-testid="synthetic-excluded">
+        <span aria-hidden="true">Excludes test findings</span>
+        <span className="sr-only">Test findings from the end-to-end check are not counted here (the server leaves them out).</span>
+      </span>
+    </p>
   );
 }
 
@@ -88,9 +116,7 @@ function sum(c: S.SeverityCounts): number {
   return c.info + c.low + c.medium + c.high + c.critical;
 }
 
-function OverviewBody({ data, dataUpdatedAt }: { data: S.Overview; dataUpdatedAt: number }) {
-  const now = useNow();
-  const display = useDisplay();
+function OverviewBody({ data }: { data: S.Overview }) {
   const openTotal = sum(data.open_by_severity);
   const urgent = data.open_by_severity.high + data.open_by_severity.critical;
   const staleSources = data.sources.filter((s) => s.stale);
@@ -102,27 +128,6 @@ function OverviewBody({ data, dataUpdatedAt }: { data: S.Overview; dataUpdatedAt
 
   return (
     <div className="space-y-8">
-      {/* One quiet "updated" status line, not three stamps and a paragraph. */}
-      <p className="-mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle">
-        <Clock aria-hidden="true" className="size-3.5" />
-        <span>
-          Updated{' '}
-          <time dateTime={formatIso(data.generated_at)} title={`Computed ${formatAbsolute(data.generated_at)}; fetched ${formatAbsolute(dataUpdatedAt)}`}>
-            {formatRelative(data.generated_at, now)}
-          </time>
-        </span>
-        <span aria-hidden="true">·</span>
-        <span>
-          <span className="sr-only">Range </span>
-          {formatShort(data.from)} – {formatShort(data.to)}
-          {data.pack ? ` · ${display.packLabel(data.pack)}` : ''}
-        </span>
-        <span aria-hidden="true">·</span>
-        <span data-testid="synthetic-excluded">
-          <span aria-hidden="true">Excludes test findings</span>
-          <span className="sr-only">Test findings from the end-to-end check are not counted here (the server leaves them out).</span>
-        </span>
-      </p>
       {data.counts_truncated ? (
         <Alert tone="warn">
           <CircleAlert aria-hidden="true" />
@@ -170,7 +175,6 @@ function OverviewBody({ data, dataUpdatedAt }: { data: S.Overview; dataUpdatedAt
           <CardHeader className="px-6 pt-6">
             <div className="min-w-0">
               <CardTitle className="text-base">Recent findings</CardTitle>
-              <CardDescription>Newest first</CardDescription>
             </div>
             <CardAction>
               <Link to="/findings" className={cn(buttonVariants(), 'no-underline')}>
@@ -532,7 +536,7 @@ export function SourceFreshnessTable({ sources }: { sources: S.Overview['sources
   if (sources.length === 0) {
     return (
       <p className="text-sm text-fg-muted">
-        No sources are configured. Nothing is being monitored. <Link to="/getting-started">Connect a source</Link>.
+        No sources are configured. Nothing is being monitored. <Link to="/sources">Connect a source</Link>.
       </p>
     );
   }
@@ -654,7 +658,6 @@ function InvestigationsBody({ inv }: { inv: NonNullable<S.Overview['investigatio
   const util = limit && spend !== null && spend !== undefined ? spend / limit : 0;
   return (
       <div className="space-y-2 text-sm">
-        <DemoInferenceNote />
         <p>
           {Object.entries(inv.by_status).map(([k, n]) => `${humanize(k)} ${String(n)}`).join(' · ') || 'None yet'}
         </p>

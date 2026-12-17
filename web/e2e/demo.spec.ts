@@ -124,8 +124,6 @@ test.afterEach(async ({ page, request, baseURL }) => {
 
 test('demo: marker, coverage, both packs, triage one finding; browser, API and sink agree on the revision', async ({ page, demo }) => {
   test.setTimeout(240_000);
-  await expect(page.getByTestId('demo-indicator')).toBeVisible();
-  await expect(page.getByTestId('demo-indicator')).toHaveText(/Demo data/);
 
   await page.goto('/findings?status=all');
   const table = page.getByRole('table', { name: 'Findings' });
@@ -180,44 +178,6 @@ test('demo: marker, coverage, both packs, triage one finding; browser, API and s
   expect(delivered.body.sfdtest).toBe(false);
 });
 
-test('demo: the setup checklist runs the synthetic finding through the real pipeline', async ({ page, demo }) => {
-  test.setTimeout(240_000);
-  await page.goto('/getting-started');
-  const panel = page.getByTestId('synthetic-check');
-  await panel.getByRole('button', { name: /Run the end-to-end check|Run it again/ }).click();
-  await expect(panel).toHaveAttribute('data-phase', 'found', { timeout: 120_000 });
-  await expect(panel.getByText('Test', { exact: true })).toBeVisible();
-  const href = await panel.getByRole('link', { name: 'open it' }).getAttribute('href');
-  const syntheticId = href!.split('/').pop()!;
-
-  await expect
-    .poll(async () => (await deliveries(demo.receiver)).filter((d) => d.body.subject === syntheticId).map((d) => d.body.sfdtest), { timeout: 60_000, intervals: [1000] })
-    .toContain(true);
-  expect((await deliveries(demo.receiver)).filter((d) => d.body.subject === syntheticId).every((d) => d.body.sfdtest)).toBe(true);
-
-  await page.goto(`/findings/${syntheticId}`);
-  await expect(page.getByTestId('synthetic-banner')).toBeVisible();
-  await expect(page.locator('header').getByText('Test', { exact: true }).first()).toBeVisible();
-  await expect(page.getByLabel('Status controls')).toContainText('Resolved', { timeout: 120_000 });
-  await page.goto('/findings?status=all&test=include');
-  const row = page.locator(`tr[data-finding-id="${syntheticId}"]`);
-  await expect(row).toContainText('[SYNTHETIC TEST]');
-  await expect(row.getByText('Test', { exact: true })).toBeVisible();
-
-  const synthetic = (await (await page.request.get(`/v1/findings/${syntheticId}`)).json()) as { synthetic: boolean; finding: { severity: string; status: string } };
-  expect(synthetic.synthetic, 'FindingDetail.synthetic').toBe(true);
-  const sf = synthetic.finding;
-  const overview = (await (await page.request.get('/v1/overview')).json()) as { status_counts: { severity: string; status: string; count: number }[]; recent_findings: { finding_id: string }[] };
-  const apiCount = overview.status_counts.find((c) => c.severity === sf.severity && c.status === sf.status)?.count ?? 0;
-  const same = (await (await page.request.get(`/v1/findings?status=${sf.status}&severity=${sf.severity}&limit=200`)).json()) as { items: { finding_id: string }[] };
-  console.log(`overview-synthetic: status_counts[${sf.severity}/${sf.status}]=${String(apiCount)} listed by default=${String(same.items.length)} synthetic listed by default=${String(same.items.some((f) => f.finding_id === syntheticId))}`);
-  expect(same.items.some((f) => f.finding_id === syntheticId), 'left out of the default list').toBe(false);
-  expect(apiCount, 'left out of overview counts').toBe(same.items.length);
-  expect(overview.recent_findings.some((f) => f.finding_id === syntheticId), 'left out of recent findings').toBe(false);
-  await page.goto('/');
-  await expect(page.getByTestId('synthetic-excluded')).toBeVisible();
-});
-
 const SLOW = process.env.SFD_DEMO_SUPERFLUID === '1' ? 4 : 1;
 
 test('demo: an investigation from the real runtime, with its stage history and the scripted-inference note', async ({ page }) => {
@@ -248,14 +208,11 @@ test('demo: an investigation from the real runtime, with its stage history and t
   expect(found, 'an investigation with a stage history').toBe(true);
   const history = page.getByTestId('stage-history');
   await expect(history.locator('li').first()).toBeVisible();
-  await expect(page.getByTestId('demo-inference-note')).toContainText(/SCRIPTED|scripted|superfluid/i);
   if (SLOW > 1) {
     // Record what a real model wrote (assessments are untrusted text, shown inertly).
     const assessments = await page.getByTestId('assessment').allTextContents();
     console.log(`SUPERFLUID-ASSESSMENTS ${JSON.stringify(assessments.map((a) => a.slice(0, 400)))}`);
-    console.log(`SUPERFLUID-NOTE ${(await page.getByTestId('demo-inference-note').textContent()) ?? ''}`);
   }
-  await expect(page.getByTestId('demo-indicator')).toBeVisible();
 });
 
 test('demo: what each stage contributed, from the real runtime', async ({ page }) => {
@@ -280,7 +237,6 @@ test('demo: what each stage contributed, from the real runtime', async ({ page }
   await page.goto(`/investigations/${id!}`);
   const c = page.getByTestId('contribution').first();
   await expect(c.getByTestId('contribution-counts')).toContainText(/\d+ facts? kept/);
-  await expect(page.getByTestId('demo-inference-note')).toBeVisible();
 });
 
 test('demo: incidents from the real linker: members, why each was linked, and the links from findings', async ({ page }) => {
@@ -357,7 +313,6 @@ test('demo: the swarm of an escalated stage, as the real runtime reports it', as
     await expect(card.getByTestId('swarm-outcome')).toContainText('The lead reconciled the reports and decided');
     await expect(card.getByTestId('specialist-report').first().locator('[data-model-text]').first()).toContainText('Scripted demo specialist');
   }
-  await expect(page.getByTestId('demo-inference-note')).toBeVisible();
 });
 
 test('demo: knowledge on the real daemon: the facts source, a proposal confirmed, a fact added and removed, case memory', async ({ page }) => {
@@ -457,8 +412,9 @@ test('demo: the Inference page shows the default posture, providers, roles and u
   await page.goto('/inference');
   await expect(page.getByTestId('inference-posture')).toContainText(/Default posture: no external inference\.|External inference is possible\./);
   await expect(page.locator('tr[data-provider]').first()).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Roles' })).toBeVisible();
-  await expect(page.getByTestId('demo-inference-note')).toBeVisible();
+  await expect(page.locator('summary', { hasText: 'Roles' })).toBeVisible();
+  // Usage is a closed section until opened; opened, it stays open across the reloads below.
+  await page.locator('summary', { hasText: 'Usage' }).click();
   await expect
     .poll(
       async () => {

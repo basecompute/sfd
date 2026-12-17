@@ -44,7 +44,6 @@ export function KnowledgePage() {
     <>
       <PageHeader
         title="Knowledge"
-        description="What investigations can look up about the things in an incident: reference datasets, your asset inventory, facts you state about your environment, and earlier cases."
       />
       <KnowledgeTabs current="sources" />
       {!operate ? (
@@ -90,7 +89,6 @@ function Sources({ operate }: { operate: boolean }) {
     <Card data-testid="knowledge-sources">
       <CardHead
         title="Sources"
-        description="Configured in the knowledge section of the configuration; nothing is sent anywhere unless a source's mode says so"
       />
       <CardContent>
         <DataRegion
@@ -269,7 +267,7 @@ function ProposedFacts({ operate }: { operate: boolean }) {
   const busy = confirm.isPending || reject.isPending;
   return (
     <Card data-testid="proposed-facts">
-      <CardHead title="Proposed facts awaiting review" description="Suggested by a model stage at the end of an investigation" />
+      <CardHead title="Proposed facts awaiting review" />
       <CardContent className="space-y-3">
         <Alert tone="info" data-testid="proposed-not-used">
           <CircleAlert aria-hidden="true" />
@@ -515,7 +513,7 @@ function EnvironmentFacts({ operate }: { operate: boolean }) {
   });
   return (
     <Card data-testid="environment-facts">
-      <CardHead title="Environment facts" description="Statements operators stand behind; investigations of matching entities are given them" />
+      <CardHead title="Environment facts" />
       <CardContent className="space-y-3">
         <DataRegion
           query={q}

@@ -1,16 +1,15 @@
 /** Runtime health: overall status, components, pipeline, queues, store, inference (when present). */
 import { WorkersCard } from '@/features/workers';
 import { HealthProblems, useHealthStreamUpdates } from '@/features/health-problems';
-import { DemoInferenceNote } from '@/features/demo';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Activity, Boxes, Database, FileJson, Sparkles, Settings, TimerOff, Workflow } from 'lucide-react';
 import { health } from '@/api/queries';
 import { useAccess } from '@/app/auth';
 import { useDocumentTitle } from '@/app/title';
-import { DataRegion, FreshnessStamp } from '@/components/data-region';
+import { DataRegion, FreshnessStamp, RegionFreshness } from '@/components/data-region';
 import { HealthBadge } from '@/components/indicators';
-import { PageHeader } from '@/components/page';
+import { PageHeader, PageStatus, pageHeaderWithStatus } from '@/components/page';
 import { AccordionItem } from '@/components/ui/accordion';
 import { LongText, SafeText } from '@/components/safe-text';
 import { Alert } from '@/components/ui/alert';
@@ -45,14 +44,19 @@ export function RuntimePage() {
   const streamAt = useHealthStreamUpdates();
   return (
     <>
-      <PageHeader
-        title="Runtime"
-        description="The health of this SFD runtime: its components, event pipeline, queues and store."
-        actions={access.can('manage_users') || access.can('administer_configuration') || access.can('read_audit') || access.can('manage_tokens') ? <Link to="/settings" className={cn(buttonVariants({ variant: 'secondary' }), 'no-underline')}>
+      <PageHeader title="Runtime" className={pageHeaderWithStatus} />
+      <PageStatus
+        actions={
+          access.can('manage_users') || access.can('administer_configuration') || access.can('read_audit') || access.can('manage_tokens') ? (
+            <Link to="/settings" className={cn(buttonVariants({ variant: 'secondary' }), 'no-underline')}>
               <Settings aria-hidden="true" /> Settings
-            </Link> : undefined}
-      />
-      <DataRegion query={q} label="Runtime health">
+            </Link>
+          ) : undefined
+        }
+      >
+        <RegionFreshness query={q} />
+      </PageStatus>
+      <DataRegion query={q} label="Runtime health" hideFreshness>
         {(d) => {
           const r = d.report;
           if (!r) {
@@ -77,7 +81,7 @@ export function RuntimePage() {
               <HealthProblems problems={r.problems} details={r.problem_details} status={r.status} />
               {r.coverage_gaps?.length ? (
                 <Card data-testid="coverage-gaps">
-                  <CardHead icon={TimerOff} title="Not analysed: over the time budget" description="Events these processors skipped; findings they would have raised may be missing" />
+                  <CardHead icon={TimerOff} title="Not analysed: over the time budget" />
                   <CardContent>
                     <Table>
                       <caption className="sr-only">Coverage gaps from processing time budgets</caption>
@@ -117,7 +121,7 @@ export function RuntimePage() {
                 </p>
               ) : null}
               <Card>
-                <CardHead icon={Workflow} title="Pipeline" description="Events through ingest, detection and delivery since the runtime started" />
+                <CardHead icon={Workflow} title="Pipeline" />
                 <CardContent>
                   <MetricGrid
                     items={[
@@ -195,9 +199,6 @@ export function RuntimePage() {
                     description={`${String(r.inference.queued)} queued`}
                     action={<HealthBadge value={stateTone[r.inference.state] ?? r.inference.state} label={humanize(r.inference.state)} />}
                   />
-                  <CardContent className="pt-2">
-                    <DemoInferenceNote />
-                  </CardContent>
                 </Card>
               ) : null}
               <StoreCard detail={r.detail} />
@@ -231,7 +232,7 @@ function StoreCard({ detail }: { detail: unknown }) {
   const wal = num(st.wal_bytes);
   return (
     <Card data-testid="runtime-store">
-      <CardHead icon={Database} title="Store" description="The embedded database: its writer, readers and write-ahead log" />
+      <CardHead icon={Database} title="Store" />
       <CardContent>
         <MetricGrid
           items={[

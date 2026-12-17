@@ -10,10 +10,10 @@ import * as S from '@/api/schemas';
 import { useAccess } from '@/app/auth';
 import { useDocumentTitle } from '@/app/title';
 import { toast } from '@/app/toast';
-import { DataRegion, EmptyState } from '@/components/data-region';
+import { DataRegion, EmptyState, RegionFreshness } from '@/components/data-region';
 import { Field } from '@/components/form';
 import { HealthBadge } from '@/components/indicators';
-import { PageHeader } from '@/components/page';
+import { PageHeader, PageStatus, pageHeaderWithStatus } from '@/components/page';
 import { SafeText } from '@/components/safe-text';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -90,15 +90,16 @@ export function TokensPage() {
   });
   return (
     <>
-      <PageHeader
-        title="Service tokens"
-        description="Credentials for machines (collectors, automation, external platforms). Stored hashed; revocable."
+      <PageHeader title="Service tokens" className={pageHeaderWithStatus} />
+      <PageStatus
         actions={
           <Button onClick={() => setCreating(true)}>
             <KeyRound aria-hidden="true" /> Issue token
           </Button>
         }
-      />
+      >
+        <RegionFreshness query={q} />
+      </PageStatus>
       {q.data?.items.some((t) => t.active && t.ingest_unbound) ? (
         <Alert tone="warn" className="mb-3" data-testid="unbound-tokens">
           <TriangleAlert aria-hidden="true" />
@@ -108,7 +109,7 @@ export function TokensPage() {
           </span>
         </Alert>
       ) : null}
-      <DataRegion query={q} label="Service tokens" isEmpty={(d) => d.items.length === 0} empty={<EmptyState icon={KeyRound} title="No service tokens have been issued." />}>
+      <DataRegion query={q} label="Service tokens" hideFreshness isEmpty={(d) => d.items.length === 0} empty={<EmptyState icon={KeyRound} title="No service tokens have been issued." />}>
         {(d) => (
           <Table framed>
             <caption className="sr-only">Service tokens</caption>

@@ -387,7 +387,7 @@ function FactsAndHypotheses({ finding: f }: { finding: S.Finding }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card aria-labelledby="facts-h">
-        <CardHead as="h2" id="facts-h" icon={ClipboardCheck} title="Facts" description="Observed, each backed by evidence" />
+        <CardHead as="h2" id="facts-h" icon={ClipboardCheck} title="Facts" />
         <CardContent>
           {f.facts.length === 0 ? (
             <p className="text-sm text-fg-muted">No facts recorded.</p>
@@ -406,7 +406,7 @@ function FactsAndHypotheses({ finding: f }: { finding: S.Finding }) {
         </CardContent>
       </Card>
       <Card aria-labelledby="hyp-h" className="border-dashed border-border-strong">
-        <CardHead as="h2" id="hyp-h" icon={Lightbulb} title="Hypotheses" description="Possible explanations, not established facts" />
+        <CardHead as="h2" id="hyp-h" icon={Lightbulb} title="Hypotheses" />
         <CardContent>
           {f.hypotheses.length === 0 ? (
             <p className="text-sm text-fg-muted">No hypotheses recorded.</p>
@@ -438,7 +438,7 @@ function Recommended({ finding: f }: { finding: S.Finding }) {
   if (f.recommended_actions.length === 0) return null;
   return (
     <Card>
-      <CardHead icon={ListChecks} title="Recommended actions" description="Suggestions only; nothing is executed automatically" />
+      <CardHead icon={ListChecks} title="Recommended actions" />
       <CardContent>
         <ul className="list-disc space-y-1 pl-5 text-sm">
           {f.recommended_actions.map((a, i) => (

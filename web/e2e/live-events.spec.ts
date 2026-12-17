@@ -204,7 +204,7 @@ test.describe('live events (fake tail)', () => {
     await control(request, 'tail', { mode: 'abuse' });
     await signIn(page, 'operator');
     await openLive(page);
-    await page.getByLabel('Filter shown rows').fill('YYYY');
+    await page.getByLabel('Search events').fill('YYYY');
     const row = page.locator('[data-row]').filter({ hasText: '[truncated' }).first();
     await expect(row).toBeVisible({ timeout: 15_000 });
     await expect(row).toContainText(/\[truncated, [\d.]+ kB\]/);
@@ -266,8 +266,8 @@ test.describe('live events (fake tail)', () => {
       await page.waitForTimeout(3_000);
       delays.push(await timedToggle(page));
       const t0 = Date.now();
-      await page.getByLabel('Filter shown rows').fill('dns');
-      await page.getByLabel('Filter shown rows').fill('');
+      await page.getByLabel('Search events').fill('dns');
+      await page.getByLabel('Search events').fill('');
       delays.push(Date.now() - t0);
     }
     const m = await metrics(page);
@@ -375,7 +375,7 @@ test.describe('live events (UI test server generator)', () => {
     expect((await live.innerText()).toLowerCase()).not.toContain('withheld');
     const expanded = page.getByTestId('tail-expanded');
 
-    await page.getByLabel('Filter shown rows').fill('SYSTEM');
+    await page.getByLabel('Search events').fill('SYSTEM');
     const hostile = live.locator('[data-row]').first();
     await expect(hostile).toBeVisible();
     await hostile.click();
@@ -383,7 +383,7 @@ test.describe('live events (UI test server generator)', () => {
     expect(text).toContain('SYSTEM:');
     expect(text).not.toContain('\u0007');
     expect(await live.locator('a[href], script, img, iframe').count()).toBe(0);
-    await page.getByLabel('Filter shown rows').fill('');
+    await page.getByLabel('Search events').fill('');
     await axe(page);
     expect(dialogs).toEqual([]);
   });

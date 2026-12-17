@@ -28,6 +28,23 @@ export function PageHeader({
   );
 }
 
+/**
+ * The line under a page's title: when its data was updated (and any counts) at the left, the page's own
+ * controls at the right, centred on one row. It is always a control's height, so the gap from the title
+ * to "Updated …" is the same on every page. Use with `PageHeader className={pageHeaderWithStatus}`.
+ */
+export function PageStatus({ children, actions, className }: { children?: React.ReactNode; actions?: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn('mb-4 flex min-h-8 flex-wrap items-center justify-between gap-x-6 gap-y-2', className)}>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted">{children}</div>
+      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+    </div>
+  );
+}
+
+/** The header's margin when a PageStatus line follows it. */
+export const pageHeaderWithStatus = 'mb-2';
+
 /** The style of a small label over a group of content; for a label that is not a heading (the sidebar's group names). */
 export const sectionLabel = 'text-xs font-medium text-fg-muted';
 

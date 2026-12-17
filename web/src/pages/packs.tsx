@@ -9,7 +9,7 @@ import { coverage, monitor, monitors, pack, packs } from '@/api/queries';
 import * as S from '@/api/schemas';
 import { useAccess } from '@/app/auth';
 import { useDocumentTitle } from '@/app/title';
-import { DataRegion, EmptyState } from '@/components/data-region';
+import { DataRegion, EmptyState, RegionFreshness } from '@/components/data-region';
 import { HealthBadge, Pill } from '@/components/indicators';
 import { BackLink } from '@/components/back-link';
 import { NotAvailable, PageHeader, Properties, SectionLabel } from '@/components/page';
@@ -44,15 +44,16 @@ export function PacksPage() {
   }
   return (
     <>
-      <PageHeader title="Packs and monitors" description="Installed intelligence packs, whether they have the telemetry they need, and the monitors they run." />
+      <PageHeader title="Packs and monitors" />
       <div className="space-y-4">
         {access.has('packs') ? (
           <Card>
-            <CardHead title="Packs" />
+            <CardHead title="Packs" action={<RegionFreshness query={p} />} />
             <CardContent>
               <DataRegion
                 query={p}
                 label="Packs"
+                hideFreshness
                 isEmpty={(d) => d.items.length === 0}
                 empty={<EmptyState inline icon={Blocks} title="No packs are installed." />}
               >
@@ -106,9 +107,9 @@ export function PacksPage() {
         ) : null}
         {access.has('monitors') ? (
           <Card>
-            <CardHead title="Monitors" description="Read-only in this build" />
+            <CardHead title="Monitors" action={<RegionFreshness query={m} />} />
             <CardContent>
-              <DataRegion query={m} label="Monitors" isEmpty={(d) => d.items.length === 0} empty={<EmptyState inline icon={Gauge} title="No monitors are defined." />}>
+              <DataRegion query={m} label="Monitors" hideFreshness isEmpty={(d) => d.items.length === 0} empty={<EmptyState inline icon={Gauge} title="No monitors are defined." />}>
                 {(d) => <MonitorTable items={d.items} />}
               </DataRegion>
             </CardContent>
@@ -255,7 +256,7 @@ export function PackDetailPage() {
                   </CardContent>
                 </Card>
                 <Card>
-                  <CardHead title="Display metadata" description="Declared by the pack; used as plain data" />
+                  <CardHead title="Display metadata" />
                   <CardContent className="space-y-2 text-sm">
                     <Properties
                       items={[
@@ -275,7 +276,7 @@ export function PackDetailPage() {
               </div>
               {p.config !== undefined && p.config !== null ? (
                 <Card>
-                  <CardHead title="Configuration" description="Secrets as references only" />
+                  <CardHead title="Configuration" />
                   <CardContent>
                     <LongText value={p.config} mono label="Pack configuration" />
                   </CardContent>
@@ -341,13 +342,13 @@ export function MonitorDetailPage() {
             ) : null}
             <div className="grid gap-4 xl:grid-cols-2">
               <Card>
-                <CardHead title="Compiled plan" description="What the runtime actually executes" />
+                <CardHead title="Compiled plan" />
                 <CardContent>
                   <LongText value={x.plan} mono label="Compiled plan" max={20000} />
                 </CardContent>
               </Card>
               <Card>
-                <CardHead title="Definition" description="As authored (redacted)" />
+                <CardHead title="Definition" />
                 <CardContent>
                   <LongText value={x.definition} mono label="Monitor definition" max={20000} />
                 </CardContent>

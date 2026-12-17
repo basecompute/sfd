@@ -18,7 +18,6 @@ test('a held external report is flagged in the inbox, filterable, and confirmed 
 
   await page.goto(`/findings/${HELD}`);
   const card = page.getByTestId('external-assertions');
-  await expect(card).toContainText('Claims made by other tools, not verified facts');
   const held = card.getByTestId('external-assertion-pending');
   await expect(held).toContainText('this finding is resolved. That has not been applied.');
   await expect(card.locator('[data-assertion-state="pending"]').first()).toContainText(/reported “Resolved”/);

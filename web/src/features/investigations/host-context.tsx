@@ -45,7 +45,6 @@ export function HostContext({ d }: { d: S.InvestigationDetail }) {
       <CardHead
         icon={BookOpen}
         title="Host facts and knowledge"
-        description="What the host recorded; the packet a model was sent is never returned by the API"
       />
       <CardContent className="space-y-4">
         {d.dispositions.length ? (

@@ -36,7 +36,6 @@ export function CasesPage() {
     <>
       <PageHeader
         title="Case memory"
-        description="What happened the last time something similar was seen: one compact case per finding. Only an operator's verdict gives a case weight; a model's conclusion is kept as unreviewed."
       />
       <KnowledgeTabs current="cases" />
       <DataRegion
@@ -180,7 +179,7 @@ function CaseView({ c }: { c: S.Case }) {
           </CardContent>
         </Card>
         <Card>
-          <CardHead title="Model conclusion, unreviewed" description="Not a fact; a later model sees only the decision word" />
+          <CardHead title="Model conclusion, unreviewed" />
           <CardContent className="space-y-2 text-sm" data-testid="case-model-conclusion">
             {mc ? (
               <>

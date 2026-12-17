@@ -46,7 +46,7 @@ export function WorkersCard({ detail }: { detail: unknown }) {
   if (workers.length === 0) return null;
   return (
     <Card data-testid="runtime-workers">
-      <CardHead icon={Cpu} title="Worker detectors" description={<span data-testid="worker-isolation">Each runs in its own process: process isolation, not a sandbox</span>} />
+      <CardHead icon={Cpu} title="Worker detectors" />
       <CardContent className="space-y-2">
         <p className="text-xs text-fg-muted">
           A worker cannot touch the daemon&apos;s memory, but it runs with the daemon&apos;s user and can read and reach what that user can. Run only workers

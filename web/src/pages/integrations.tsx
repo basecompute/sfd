@@ -1,5 +1,5 @@
 /** Integrations: outputs (destinations), trust boundary, classification limits, delivery stats, test, dead letters. */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { Cable, ChevronRight, Inbox, Pencil, Plus, RotateCcw, Send, ShieldAlert, ShieldCheck } from 'lucide-react';
 import * as React from 'react';
@@ -11,9 +11,10 @@ import * as S from '@/api/schemas';
 import { useAccess } from '@/app/auth';
 import { useDocumentTitle } from '@/app/title';
 import { toast } from '@/app/toast';
-import { DataRegion, EmptyState } from '@/components/data-region';
+import { DataRegion, EmptyState, RegionFreshness } from '@/components/data-region';
 import { HealthBadge, Pill } from '@/components/indicators';
-import { PageHeader } from '@/components/page';
+import { PageHeader, PageStatus, pageHeaderWithStatus } from '@/components/page';
+import { BrandLogo, brandOf } from '@/components/logos';
 import { LongText, SafeLink, SafeText } from '@/components/safe-text';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -36,28 +37,44 @@ export function IntegrationsPage() {
   const o = useQuery({ ...outputs(), enabled: showOutputs });
   const baseRevision = useConfigRevision();
   const [adding, setAdding] = React.useState(false);
+  const showDeadLetters = access.has('deliveries');
+  const dl = useQuery({ ...deliveries({ state: 'dead', ...(search.output ? { output: search.output } : {}) }), enabled: showDeadLetters });
+  // One "Updated" for the page: the older of the two lists, so everything shown is at least that fresh.
+  const loaded = [...(showOutputs ? [o] : []), ...(showDeadLetters ? [dl] : [])].filter((x) => x.data !== undefined);
+  const freshness = {
+    data: loaded.length ? true : undefined,
+    isFetching: loaded.some((x) => x.isFetching),
+    dataUpdatedAt: Math.min(...loaded.map((x) => x.dataUpdatedAt)),
+  };
   return (
     <>
-      <PageHeader title="Integrations" description="Where findings are delivered, what may leave the deployment, and what failed to arrive." />
+      <PageHeader
+        title="Integrations"
+        className={pageHeaderWithStatus}
+        actions={
+          showOutputs && canConfigure ? (
+            <Button icon={Plus} onClick={() => setAdding(true)} disabled={baseRevision === undefined}>
+              Add output
+            </Button>
+          ) : undefined
+        }
+      />
+      <PageStatus>
+        <RegionFreshness query={freshness} />
+      </PageStatus>
       <div className="space-y-4">
         {showOutputs ? (
           <Card>
             <CardHead
               icon={Cable}
               title="Outputs"
-              description={o.data ? `${String(o.data.items.length)} configured · where findings are delivered` : 'Where findings are delivered'}
-              action={
-                canConfigure ? (
-                  <Button icon={Plus} onClick={() => setAdding(true)} disabled={baseRevision === undefined}>
-                    Add output
-                  </Button>
-                ) : null
-              }
+              description={o.data ? `${String(o.data.items.length)} configured` : undefined}
             />
             <CardContent>
               <DataRegion
                 query={o}
                 label="Outputs"
+                hideFreshness
                 isEmpty={(d) => d.items.length === 0}
                 empty={
                   <EmptyState inline icon={Cable} title="No outputs are configured.">
@@ -77,8 +94,8 @@ export function IntegrationsPage() {
           </Card>
         ) : null}
         {showOutputs ? <CreateResourceDialog kind="outputs" open={adding} onClose={() => setAdding(false)} baseRevision={baseRevision} /> : null}
-        {access.has('deliveries') ? (
-          <DeadLetters output={search.output} onOutput={(v) => void navigate({ search: { output: v } })} outputs={o.data?.items.map((x) => x.id) ?? []} />
+        {showDeadLetters ? (
+          <DeadLetters q={dl} output={search.output} onOutput={(v) => void navigate({ search: { output: v } })} outputs={o.data?.items.map((x) => x.id) ?? []} />
         ) : null}
       </div>
     </>
@@ -161,9 +178,7 @@ function OutputCard({ o, highlighted, baseRevision }: { o: S.OutputView; highlig
       {/* The actions sit under the title below lg and at its right from lg, whatever the output is called. */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="flex min-w-0 items-start gap-3 lg:flex-1">
-          <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-sm font-semibold text-fg-muted">
-            {(KIND_NAMES[d.kind] ?? d.kind).charAt(0).toUpperCase()}
-          </span>
+          <BrandLogo brand={brandOf(d.kind)} />
           <div className="min-w-0">
             <h3 className="flex flex-wrap items-center gap-2 font-medium">
               <SafeText value={o.id} mono />
@@ -267,10 +282,19 @@ function OutputCard({ o, highlighted, baseRevision }: { o: S.OutputView; highlig
   );
 }
 
-function DeadLetters({ output, onOutput, outputs: outputIds }: { output: string | undefined; onOutput: (v: string | undefined) => void; outputs: string[] }) {
+function DeadLetters({
+  q,
+  output,
+  onOutput,
+  outputs: outputIds,
+}: {
+  q: UseQueryResult<S.DeliveryPage>;
+  output: string | undefined;
+  onOutput: (v: string | undefined) => void;
+  outputs: string[];
+}) {
   const access = useAccess();
   const client = useQueryClient();
-  const q = useQuery(deliveries({ state: 'dead', ...(output ? { output } : {}) }));
   const retry = useMutation({
     mutationFn: (v: { id: string; key: string }) =>
       call(api.POST('/v1/deliveries/{id}/retry', { params: { path: { id: v.id }, header: { 'Idempotency-Key': v.key } } }), S.DeliveryRetryResult),
@@ -294,7 +318,6 @@ function DeadLetters({ output, onOutput, outputs: outputIds }: { output: string 
       <CardHead
         icon={Inbox}
         title="Dead-letter queue"
-        description="Deliveries that exhausted their retries"
         action={<FilterSelect id="dl-output" label="Output" icon={Cable} value={output ?? ''} onChange={(v) => onOutput(v || undefined)} options={[{ value: '', label: 'All outputs' }, ...ids.map((id) => ({ value: id, label: id }))]} />}
       />
       <CardContent>
@@ -302,6 +325,7 @@ function DeadLetters({ output, onOutput, outputs: outputIds }: { output: string 
         <DataRegion
           query={q}
           label="Dead-lettered deliveries"
+          hideFreshness
           isEmpty={(d) => d.items.length === 0}
           empty={<EmptyState inline icon={Inbox} title="No dead-lettered deliveries." />}
         >

@@ -24,6 +24,7 @@ export function LiveEventsPage() {
   const search = useSearch({ from: '/app/live' });
   const navigate = useNavigate({ from: '/live' });
   const [q, setQ] = React.useState(search.q ?? '');
+  React.useEffect(() => setQ((cur) => (cur.trim() === (search.q ?? '') ? cur : (search.q ?? ''))), [search.q]);
   React.useEffect(() => {
     const t = setTimeout(() => {
       if ((search.q ?? '') !== q.trim()) void navigate({ search: (s) => ({ ...s, q: q.trim() || undefined }), replace: true });
@@ -52,12 +53,9 @@ export function LiveEventsPage() {
   const set = (patch: Record<string, string | undefined>) => void navigate({ search: (s) => ({ ...s, ...patch }), replace: true });
   return (
     <>
-      <PageHeader title="Live events" description="Incoming telemetry as it arrives, sampled and bounded so the browser stays responsive." />
+      <PageHeader title="Live events" />
       <Toolbar label="Filter live events (server side)" className="flex-col items-stretch">
-        <ToolbarRow>
-          <ToolbarSearch id="lv-q" label="Contains (server side)" data-page-search="" value={q} maxLength={200} onChange={(e) => setQ(e.target.value.slice(0, 200))} />
-        </ToolbarRow>
-        <ToolbarRow className="flex-nowrap items-start">
+        <ToolbarRow className="items-center">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             <FilterMenu
               facets={[
@@ -80,11 +78,13 @@ export function LiveEventsPage() {
                 },
               ]}
             />
+            {Object.values(search).some(Boolean) ? <ResetButton onClick={() => void navigate({ search: {}, replace: true })}>Clear filters</ResetButton> : null}
           </div>
-          {Object.values(search).some(Boolean) ? <ResetButton onClick={() => void navigate({ search: {}, replace: true })}>Clear filters</ResetButton> : null}
+          {/* Hides rows already shown as you type; once typing pauses, the server sends only matching events. */}
+          <ToolbarSearch id="lv-q" label="Search events" data-page-search="" value={q} maxLength={100} onChange={(e) => setQ(e.target.value.slice(0, 100))} className="sm:ml-auto" />
         </ToolbarRow>
       </Toolbar>
-      <LiveEventsView filters={filters} />
+      <LiveEventsView filters={filters} search={{ value: q, onChange: setQ }} />
     </>
   );
 }

@@ -31,7 +31,7 @@ export function AccountPage() {
   const s = access.session;
   return (
     <>
-      <PageHeader title="Account" description="Who you are signed in as, how long the session lasts, and your password." />
+      <PageHeader title="Account" />
       <div className="grid max-w-4xl gap-4 lg:grid-cols-2">
         <Card>
           <CardHead title="Signed in" />

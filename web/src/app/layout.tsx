@@ -1,6 +1,5 @@
 /** The authenticated application shell: skip link, banner with live-connection state, primary navigation (hidden per capability and role, collapsible to icons on wide screens), main landmark, keyboard shortcuts. */
 import { SectionLabel, sectionLabel } from '@/components/page';
-import { useDemoInfo } from '@/features/demo';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import {
@@ -15,7 +14,6 @@ import {
   Inbox,
   Keyboard,
   LayoutDashboard,
-  ListChecks,
   LogOut,
   Monitor,
   Moon,
@@ -35,7 +33,6 @@ import { approvals } from '@/api/queries';
 import { BrandLockup, SidebarBrand } from '@/components/brand';
 import { ConnectionIndicator } from '@/components/connection-indicator';
 import { Avatar } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/toolbar';
 import { Tooltip } from '@/components/ui/tooltip';
@@ -255,7 +252,6 @@ function Shell() {
           >
             {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
           </Button>
-          <DemoIndicator />
           <div className="ml-auto flex items-center gap-1">
             <ConnectionIndicator />
             {/* No keyboard on a phone, and the bar has no room to spare there. */}
@@ -359,16 +355,6 @@ function Shell() {
                 </div>
               );
             })}
-            <ul className="flex shrink-0 lg:mt-auto lg:flex-col">
-              <li className="shrink-0">
-                <NavTip collapsed={collapsed} label="Setup checklist">
-                  <Link to="/getting-started" className={cn(NAV_LINK, collapsed && 'w-full lg:justify-center lg:px-0')}>
-                    <ListChecks aria-hidden="true" className="size-4 shrink-0" />
-                    <span className={cn('whitespace-nowrap', collapsed && 'lg:sr-only')}>Setup checklist</span>
-                  </Link>
-                </NavTip>
-              </li>
-            </ul>
           </nav>
           <div className="hidden shrink-0 p-2 lg:block">
             <SidebarUser collapsed={collapsed} />
@@ -510,18 +496,5 @@ function ShortcutKeys({ keys }: { keys: string }) {
         </React.Fragment>
       ))}
     </span>
-  );
-}
-
-function DemoIndicator() {
-  const info = useDemoInfo();
-  if (!info.demo) return null;
-  const banner = info.banner ?? 'This server reports seeded demo data, not a real deployment.';
-  const title = info.note ? `${banner} · ${info.note}` : banner;
-  return (
-    <Badge tone="warn" role="status" data-testid="demo-indicator" title={title}>
-      Demo data{info.note && /scripted/i.test(info.note) ? ' · scripted inference' : ''}
-      <span className="sr-only">: {title}</span>
-    </Badge>
   );
 }

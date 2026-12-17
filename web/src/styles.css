@@ -418,7 +418,12 @@
 @utility auth-surface {
   background-color: var(--auth-surface);
 }
-/* The sign-in page's brand panel: solid Ink in both themes (see AuthFrame for its text contrast). */
+/* The sign-in page's brand panel: Base Compute's deep blue in both themes, as on basecompute.co/sfd. */
 @utility auth-panel {
-  background-color: #08090b;
+  background-color: #001a28;
+}
+/* Over the panel photo (itself at 12% opacity, luminosity blend): clear at the top, deepening to the
+   panel's blue behind the product name and line at the bottom, as on basecompute.co/sfd. */
+@utility auth-panel-scrim {
+  background-image: linear-gradient(to bottom, rgb(0 26 40 / 0) 0%, rgb(0 26 40 / 0.4) 50%, rgb(0 26 40) 100%);
 }
