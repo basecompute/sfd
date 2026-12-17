@@ -271,7 +271,7 @@ async fn a_stuck_sink_does_not_delay_another_and_shutdown_leaves_a_consistent_ou
         loop {
             let h = w.health().await.unwrap();
             let f = h.sinks.iter().find(|s| s.sink_id == sink("fast")).unwrap();
-            if f.delivered == 1 {
+            if f.delivered == 1 && slow.calls().len() == 1 {
                 break;
             }
             tokio::task::yield_now().await;
