@@ -138,9 +138,11 @@ pub enum DispositionFilter {
     Cleared,
 }
 
-/// The host-computed fact a disposition rests on. `kind` is `recurrence` (the same signal on
-/// the same entity on earlier days at the same time of day) or `change_record` (a planned
-/// change recorded by a source trusted for context); the other fields depend on it.
+/// What a disposition rests on. `kind` is `recurrence` (the same signal on the same entity on
+/// earlier days at the same time of day), `change_record` (a planned change recorded by a
+/// source trusted for context) or, for a `low_priority` disposition only, `model_assessment`
+/// (a model stage's own reading of the evidence it cited; the host checked its bounds, not
+/// the reading). The other fields depend on it.
 #[derive(Serialize, ToSchema)]
 pub struct DispositionBasis {
     pub kind: String,
@@ -184,6 +186,18 @@ pub struct DispositionBasis {
     pub ends_at: Option<DateTime<Utc>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_id: Option<String>,
+    /// `model_assessment`: the class of ordinary activity the stage named (`peer_to_peer`,
+    /// `content_delivery_or_update`, `security_testing`, `connectivity_check`,
+    /// `other_recognised`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub activity_class: Option<String>,
+    /// `model_assessment`: the stored evidence the stage cited for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence_refs: Option<Vec<String>>,
+    /// `model_assessment`: the finding's severity when the priority was lowered. A later
+    /// rise clears the disposition.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub severity: Option<Severity>,
 }
 
 /// The model stage that recommended a disposition (the host decided to honour it).
@@ -218,19 +232,22 @@ pub struct DispositionCleared {
 }
 
 /// A typed, audited note the host recorded on a model stage's recommendation, after checking
-/// it against a host-computed fact. It never changes the finding's status or severity: a
-/// finding marked `likely_benign` stays open. While `state` is `active` or `confirmed` the
-/// finding's `priority` is `low` and outputs do not receive it unless they set
-/// `deliver_likely_benign`; `cleared` keeps the record with the reason.
+/// it against its own rules. It never changes the finding's status or severity. While `state`
+/// is `active` or `confirmed` the finding's `priority` is `low`. A `likely_benign` disposition
+/// rests on a host-computed fact; once an operator confirms it, outputs do not receive the
+/// finding unless they set `deliver_likely_benign`. A `low_priority` disposition rests on the
+/// model stage's own assessment: it cannot be confirmed and never withholds delivery.
+/// `cleared` keeps the record with the reason.
 #[derive(Serialize, ToSchema)]
 pub struct Disposition {
-    /// `likely_benign`.
+    /// `likely_benign` or `low_priority`.
     pub kind: String,
     /// `active`, `confirmed` (by an operator) or `cleared`.
     pub state: String,
     pub basis: DispositionBasis,
     pub recommended_by: DispositionSource,
-    /// The packet reference of the host fact the model named (`k1`, `g1`, ...).
+    /// The packet reference the model named: a host fact (`k1`, `g1`, ...) for
+    /// `likely_benign`, the first cited evidence part (`e1`, ...) for `low_priority`.
     pub fact_ref: String,
     pub set_at: DateTime<Utc>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -242,7 +259,7 @@ pub struct Disposition {
 /// A finding's disposition as a case keeps it: the disposition without its `basis`.
 #[derive(Serialize, ToSchema)]
 pub struct CaseDisposition {
-    /// `likely_benign`.
+    /// `likely_benign` or `low_priority`.
     pub kind: String,
     /// `active`, `confirmed` (by an operator) or `cleared`.
     pub state: String,

@@ -1,4 +1,4 @@
-//! The host's rules for a model stage's `likely_benign` recommendation.
+//! The host's rules for a model stage's `likely_benign` and `low_priority` recommendations.
 
 use chrono::{DateTime, Utc};
 use sfd_contracts::finding::{Disposition, DispositionKind, DispositionSource, DispositionState};
@@ -32,6 +32,224 @@ pub struct Context<'a> {
     pub final_decision: bool,
     pub now: DateTime<Utc>,
     pub swarm_refusal: Option<&'static str>,
+    pub lowering: &'a crate::config::PriorityLoweringConfig,
+    /// The decision's own citations that resolved to stored evidence.
+    pub resolved: &'a [(String, sfd_contracts::EvidenceId)],
+    pub sent_evidence: &'a [sfd_contracts::EvidenceId],
+    pub severity_estimate: Option<sfd_contracts::Severity>,
+    pub uncertainty: sfd_contracts::Uncertainty,
+}
+
+/// Keys whose values the host, a detector or a ruleset wrote.
+const HOST_AUTHORED_KEYS: &[&str] = &[
+    "attributes.signature",
+    "attributes.category",
+    "attributes.note",
+    "attributes.action",
+    "kind",
+    "event_time",
+    "rule_id",
+    "rule_origin",
+    "rule_version",
+    "sigma_id",
+    "detection_tier",
+    "value_type",
+    "mode",
+    "field",
+    "aggregate",
+    "direction",
+    "coverage",
+];
+
+async fn instruction_like_text(
+    tx: &mut WriteTx,
+    ctx: &Context<'_>,
+    observations: &[Observation],
+) -> Result<Option<String>> {
+    for o in observations {
+        let mut v = serde_json::Value::Object(o.attributes.clone());
+        v["observed_value"] = o.observed_value.clone().unwrap_or_default();
+        v["entities"] = o.entities.iter().map(|e| e.id.as_str()).collect();
+        if let Some(p) = crate::untrusted::scan(&v, HOST_AUTHORED_KEYS) {
+            return Ok(Some(format!("observation {} ({p})", o.observation_id)));
+        }
+    }
+    let set = sfd_state::EvidenceStore::get_many(tx, ctx.tenant, ctx.sent_evidence).await?;
+    for rec in set.records {
+        let Some(x) = &rec.excerpt else { continue };
+        let v = serde_json::to_value(x).unwrap_or_default();
+        if let Some(p) = crate::untrusted::scan(&v, HOST_AUTHORED_KEYS) {
+            return Ok(Some(format!("evidence {} ({p})", rec.evidence_id)));
+        }
+    }
+    Ok(None)
+}
+
+/// Another open finding of medium severity or higher, at normal priority, on the same entity.
+async fn other_open_finding(
+    tx: &mut WriteTx,
+    tenant: &TenantId,
+    finding: &Finding,
+    occurrence: &Observation,
+) -> Result<Option<sfd_contracts::FindingId>> {
+    use sfd_contracts::{FindingStatus, Severity};
+    let Some(entity) = facts::subject_of(finding, occurrence) else {
+        return Ok(None);
+    };
+    let filter = sfd_state::FindingFilter {
+        statuses: vec![
+            FindingStatus::Open,
+            FindingStatus::Acknowledged,
+            FindingStatus::Investigating,
+        ],
+        severities: vec![Severity::Medium, Severity::High, Severity::Critical],
+        entity: Some(entity),
+        ..Default::default()
+    };
+    let page = Findings::list(tx, tenant, &filter, Default::default(), None, 16).await?;
+    Ok(page
+        .items
+        .into_iter()
+        .find(|o| o.finding_id != finding.finding_id && o.priority.is_normal())
+        .map(|o| o.finding_id))
+}
+
+/// The `low_priority` rules: every bound is checked and every failure recorded.
+async fn evaluate_low_priority(
+    tx: &mut WriteTx,
+    ctx: &Context<'_>,
+    finding: Option<&Finding>,
+    rec: &DispositionRecommendation,
+    mut outcome: DispositionOutcome,
+    observations: &[Observation],
+) -> Result<Evaluation> {
+    let cfg = ctx.lowering;
+    let mut failed: Vec<String> = Vec::new();
+    let mut detail: Option<String> = None;
+    outcome.kind = Some(DispositionKind::LowPriority.as_str().to_owned());
+    outcome.activity_class = rec.activity_class.map(|c| c.as_str().to_owned());
+    outcome.fact_refs = rec
+        .evidence_refs
+        .iter()
+        .take(sfd_contracts::triage::MAX_DISPOSITION_FACT_REFS)
+        .map(|c| crate::packet::bound_str(c.as_str(), 64))
+        .collect();
+    if !cfg.enabled {
+        failed.push("disabled".into());
+    }
+    if !ctx.final_decision {
+        failed.push("not_a_final_decision".into());
+    }
+    if ctx.mandatory {
+        failed.push("mandatory_rule".into());
+    }
+    if let Some(why) = ctx.swarm_refusal {
+        failed.push(why.into());
+    }
+    let mut evidence = Vec::new();
+    match rec.activity_class {
+        None => failed.push("incomplete_recommendation".into()),
+        Some(c) if !cfg.classes.contains(&c) => failed.push("class_not_allowed".into()),
+        Some(_) => {}
+    }
+    if rec.evidence_refs.is_empty() {
+        failed.push("incomplete_recommendation".into());
+    }
+    for r in &rec.evidence_refs {
+        let found: Vec<_> = ctx
+            .resolved
+            .iter()
+            .filter(|(k, _)| k == r.as_str())
+            .map(|(_, e)| e.clone())
+            .collect();
+        if found.is_empty() {
+            failed.push("evidence_not_cited".into());
+            detail = Some(format!(
+                "{} is not a citation of this decision that holds stored evidence",
+                crate::packet::bound_str(r.as_str(), 64)
+            ));
+        }
+        evidence.extend(found);
+    }
+    evidence.sort();
+    evidence.dedup();
+    if ctx
+        .severity_estimate
+        .zip(finding)
+        .is_some_and(|(s, f)| s > f.severity)
+    {
+        failed.push("severity_raise_proposed".into());
+    }
+    if matches!(
+        ctx.uncertainty,
+        sfd_contracts::Uncertainty::High | sfd_contracts::Uncertainty::Unknown
+    ) {
+        failed.push("uncertain".into());
+    }
+    match finding {
+        None => failed.push("no_finding".into()),
+        Some(f) => {
+            if f.severity > cfg.max_severity {
+                failed.push("severity_above_limit".into());
+            }
+            if let Some(why) =
+                sfd_findings::disposition::guard_low_priority(tx, ctx.tenant, f).await?
+            {
+                failed.push(why.into());
+            }
+            if cfg.require_no_concurrent_finding
+                && let Some(occ) = facts::occurrence_of(observations)
+            {
+                if let Some(why) = concurrent_finding(tx, ctx.tenant, f, occ).await? {
+                    failed.push(why.into());
+                }
+                if let Some(other) = other_open_finding(tx, ctx.tenant, f, occ).await? {
+                    failed.push("other_open_finding_on_entity".into());
+                    detail.get_or_insert(format!("finding {other}"));
+                }
+            }
+        }
+    }
+    if cfg.refuse_instruction_like_text
+        && let Some(where_) = instruction_like_text(tx, ctx, observations).await?
+    {
+        failed.push("instruction_like_text".into());
+        detail.get_or_insert(where_);
+    }
+    failed.dedup();
+    let (Some(f), Some(class), true) = (finding, rec.activity_class, failed.is_empty()) else {
+        outcome.reason = failed.first().cloned().unwrap_or_else(|| "refused".into());
+        outcome.checks_failed = failed;
+        outcome.detail = detail;
+        return Ok(Evaluation {
+            outcome,
+            disposition: None,
+        });
+    };
+    outcome.honoured = true;
+    outcome.reason = "honoured".into();
+    outcome.basis = Some(format!("model_assessment ({})", class.as_str()));
+    Ok(Evaluation {
+        outcome,
+        disposition: Some(Disposition {
+            kind: DispositionKind::LowPriority,
+            state: DispositionState::Active,
+            basis: sfd_contracts::finding::DispositionBasis::ModelAssessment {
+                activity_class: class,
+                evidence_refs: evidence,
+                severity: f.severity,
+            },
+            recommended_by: DispositionSource {
+                stage: ctx.stage.clone(),
+                model: ctx.model.clone(),
+                investigation_id: Some(ctx.investigation_id.clone()),
+            },
+            fact_ref: rec.evidence_refs[0].as_str().to_owned(),
+            set_at: ctx.now,
+            confirmed: None,
+            cleared: None,
+        }),
+    })
 }
 
 /// The host's answer: the outcome to record, and the disposition to write if honoured.
@@ -119,6 +337,9 @@ pub async fn evaluate(
                     .collect()
             })
             .unwrap_or_default(),
+        kind: None,
+        activity_class: None,
+        checks_failed: Vec::new(),
         honoured: false,
         reason: "not_recommended".into(),
         basis: None,
@@ -202,6 +423,9 @@ pub async fn evaluate(
             disposition: None,
         });
     };
+    if rec.kind == DispositionKind::LowPriority {
+        return evaluate_low_priority(tx, ctx, finding, rec, outcome, &observations).await;
+    }
     let refuse = |mut o: DispositionOutcome, reason: &str, detail: Option<String>| Evaluation {
         outcome: {
             o.reason = reason.to_owned();

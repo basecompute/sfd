@@ -344,7 +344,7 @@ pub struct InvestigationDetail {
     pub stages: Vec<StageView>,
     /// What each stage's applied draft contributed to the finding (newest last, at most 8).
     pub contributions: Vec<StageContribution>,
-    /// What the host did with each `likely_benign` recommendation of a model stage (newest
+    /// What the host did with each disposition recommendation of a model stage (newest
     /// last, at most 8; omitted when there was none).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dispositions: Vec<DispositionOutcome>,
@@ -461,7 +461,7 @@ pub struct SwarmReport {
     pub withheld: Option<crate::dto::ExcerptWithheld>,
 }
 
-/// The host's answer to one `likely_benign` recommendation of a model stage. Host-written:
+/// The host's answer to one disposition recommendation of a model stage. Host-written:
 /// reason codes, packet references and counts only (no model text).
 #[derive(Serialize, ToSchema)]
 pub struct DispositionOutcome {
@@ -474,6 +474,15 @@ pub struct DispositionOutcome {
     pub model: Option<String>,
     /// `false`: the host offered the recommendation and the stage made none.
     pub recommended: bool,
+    /// `low_priority` when that was recommended; omitted for `likely_benign`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    /// `low_priority`: the class of activity the stage named.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub activity_class: Option<String>,
+    /// `low_priority`: every bound that did not hold (`reason` is the first).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub checks_failed: Vec<String>,
     /// The packet references the stage named.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fact_refs: Vec<String>,

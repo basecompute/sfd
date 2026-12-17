@@ -1276,6 +1276,7 @@ mod tests {
             host_context_classification: Classification::Public,
             host_facts: Vec::new(),
             disposition_offered: false,
+            priority_lowering: Vec::new(),
             knowledge: Vec::new(),
             indicator_selection: false,
             proposed_facts_offered: false,

@@ -457,7 +457,7 @@ pub enum FindingAction {
     MarkFalsePositive,
     Reopen,
     /// Confirm the `likely_benign` disposition in force (it stays in force, marked
-    /// confirmed). No status change.
+    /// confirmed). No status change. A `low_priority` disposition cannot be confirmed.
     ConfirmDisposition,
     /// Clear the disposition in force: the priority returns to normal and outputs receive
     /// the finding again. No status change.

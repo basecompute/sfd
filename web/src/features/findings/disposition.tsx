@@ -1,4 +1,4 @@
-/** The likely-benign disposition and the priority it sets. */
+/** The likely-benign and low-priority dispositions and the priority they set. */
 import { useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ArrowDown, Equal, ShieldCheck, ShieldOff, ShieldQuestion, type LucideIcon } from 'lucide-react';
@@ -45,6 +45,11 @@ function clock(minuteOfDay: number): string {
 const plural = (n: number, one: string, many = `${one}s`) => `${String(n)} ${n === 1 ? one : many}`;
 const clean = (v: string) => neutralize(v.length > 80 ? `${v.slice(0, 80)}…` : v, { singleLine: true });
 
+/** A model stage lowered the priority on its own reading; not a benign mark, and never confirmable. */
+export function isLowPriority(d: Pick<S.Disposition, 'kind'> | null | undefined): boolean {
+  return d?.kind === 'low_priority';
+}
+
 /** The basis in one line, from the host's own numbers and ids. */
 export function basisLine(b: S.DispositionBasis): string {
   if (b.kind === 'recurrence') {
@@ -58,6 +63,10 @@ export function basisLine(b: S.DispositionBasis): string {
   if (b.kind === 'change_record') {
     const window = b.starts_at && b.ends_at ? `, ${formatAbsolute(b.starts_at)} to ${formatAbsolute(b.ends_at)}` : '';
     return `Change record ${b.change_id ? clean(b.change_id) : '(no id)'}${b.change_kind ? ` (${clean(b.change_kind)})` : ''}${window}${b.source_id ? `, recorded by source ${clean(b.source_id)}` : ''}`;
+  }
+  if (b.kind === 'model_assessment') {
+    const n = b.evidence_refs?.length ?? 0;
+    return `Model assessment: recognised as ${b.activity_class ? humanize(clean(b.activity_class)).toLowerCase() : 'an ordinary class of activity'}, citing ${plural(n, 'evidence item')}`;
   }
   return `Basis: ${humanize(b.kind).toLowerCase()}`;
 }
@@ -73,6 +82,7 @@ const CLEAR_REASONS: Record<string, string> = {
   outside_change_window: 'activity continued outside the change window',
   reopened: 'the finding was reopened',
   concurrent_finding: 'another finding on the same entity joined its incident',
+  severity_raised: 'the severity rose after the priority was lowered',
 };
 
 export function clearReasonText(reason: string): string {
@@ -109,10 +119,21 @@ const META: Record<DispositionState, { label: string; short: string; icon: Lucid
   },
 };
 
+const LOW_META: Record<'unconfirmed' | 'cleared', { label: string; short: string; icon: LucideIcon; tone: Tone; explain: string }> = {
+  unconfirmed: {
+    label: 'Priority lowered by a model stage',
+    short: 'Priority lowered by model',
+    icon: ArrowDown,
+    tone: 'low',
+    explain: "A model stage recognised the activity as ordinary and the host's bounds held. The finding stays open at its severity and is still delivered. Not a benign mark.",
+  },
+  cleared: { label: 'Lowered priority cleared', short: 'Lowered priority cleared', icon: ShieldOff, tone: 'warn', explain: 'Priority is back to normal.' },
+};
+
 export function DispositionBadge({ disposition, compact }: { disposition: S.Disposition | null | undefined; compact?: boolean }) {
   const state = dispositionState(disposition);
   if (!state || !disposition) return null;
-  const m = META[state];
+  const m = isLowPriority(disposition) ? LOW_META[state === 'cleared' ? 'cleared' : 'unconfirmed'] : META[state];
   const why = state === 'cleared' && disposition.cleared ? `Cleared: ${clearReasonText(disposition.cleared.reason)}` : basisLine(disposition.basis);
   return (
     <span data-testid="disposition-badge" data-state={state} className="inline-flex min-w-0 shrink-[4]">
@@ -125,7 +146,7 @@ export function PriorityBadge({ priority, always }: { priority: string | null | 
   if (priority === 'low') {
     return (
       <span data-testid="priority-badge" data-priority="low" className="inline-flex min-w-0 shrink-[4]">
-        <Pill tone="neutral" icon={ArrowDown} label="Low priority" title="Priority is separate from severity: low while a likely-benign mark is in force" />
+        <Pill tone="neutral" icon={ArrowDown} label="Low priority" title="Priority is separate from severity: low while a likely-benign mark or a model stage's lowered priority is in force" />
       </span>
     );
   }
@@ -212,17 +233,23 @@ export function DispositionPanel({ finding, canOperate, showInvestigationLink }:
   const mutation = useDispositionAction(finding);
   if (!d || !state) return null;
   const inv = d.recommended_by.investigation_id;
+  const low = isLowPriority(d);
   return (
     <Card data-testid="disposition" data-state={state} aria-labelledby="disposition-h">
       <CardHeader>
         <CardTitle id="disposition-h" className="flex flex-wrap items-center gap-2">
-          Likely-benign disposition <DispositionBadge disposition={d} />
+          {low ? 'Lowered priority' : 'Likely-benign disposition'} <DispositionBadge disposition={d} />
         </CardTitle>
         <PriorityBadge priority={finding.priority} always />
       </CardHeader>
       <CardContent className="space-y-2 text-sm">
         <p data-testid="disposition-consequence">
-          {state === 'unconfirmed' ? (
+          {low && state !== 'cleared' ? (
+            <>
+              <strong className="font-semibold">A model stage lowered the priority on its own reading of the evidence.</strong> The finding stays open at its severity and outputs still receive it. This is
+              not a benign mark and cannot be confirmed; clear it to return the priority to normal.
+            </>
+          ) : state === 'unconfirmed' ? (
             <>
               <strong className="font-semibold">Unconfirmed: this mark only lowers priority.</strong> The finding stays open at its severity and outputs still receive it. If an operator confirms the
               mark, outputs stop receiving the finding unless an output opts in (deliver_likely_benign).
@@ -251,7 +278,7 @@ export function DispositionPanel({ finding, canOperate, showInvestigationLink }:
           </p>
         ) : null}
         <p data-testid="disposition-basis">
-          <span className="text-fg-muted">Host fact it rests on ({d.fact_ref}): </span>
+          <span className="text-fg-muted">{low ? `What it rests on (cited ${d.fact_ref}): ` : `Host fact it rests on (${d.fact_ref}): `}</span>
           <SafeText value={basisLine(d.basis)} max={400} />
         </p>
         <p className="text-xs text-fg-muted">
@@ -262,7 +289,7 @@ export function DispositionPanel({ finding, canOperate, showInvestigationLink }:
               (model <SafeText value={d.recommended_by.model} mono max={80} expandable={false} />)
             </>
           ) : null}{' '}
-          on {formatAbsolute(d.set_at)}; the host checked the fact itself before accepting it.
+          on {formatAbsolute(d.set_at)}; {low ? 'the host checked its bounds, not the reading.' : 'the host checked the fact itself before accepting it.'}
           {inv && showInvestigationLink ? (
             <>
               {' '}
@@ -274,7 +301,7 @@ export function DispositionPanel({ finding, canOperate, showInvestigationLink }:
         </p>
         {state === 'cleared' ? null : canOperate ? (
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            {state === 'unconfirmed' ? (
+            {state === 'unconfirmed' && !low ? (
               <Button size="sm" onClick={() => setAsk('confirm_disposition')} disabled={mutation.isPending}>
                 Confirm likely benign
               </Button>
@@ -290,7 +317,7 @@ export function DispositionPanel({ finding, canOperate, showInvestigationLink }:
           </div>
         ) : (
           <p className="text-xs text-fg-muted" data-testid="disposition-read-only">
-            Operators can confirm or clear this mark; you can view it.
+            {low ? 'Operators can clear this; you can view it.' : 'Operators can confirm or clear this mark; you can view it.'}
           </p>
         )}
       </CardContent>

@@ -84,7 +84,68 @@ pub struct InvestigationsConfig {
     #[serde(default)]
     pub benign_disposition: BenignDispositionConfig,
     #[serde(default)]
+    pub priority_lowering: PriorityLoweringConfig,
+    #[serde(default)]
     pub swarm: SwarmConfig,
+}
+
+/// When a triage stage's `low_priority` recommendation is honoured. Mandatory findings,
+/// critical findings and closed findings are refused whatever is set here.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PriorityLoweringConfig {
+    #[serde(default)]
+    pub enabled: bool,
+    /// Findings above this severity are never lowered.
+    #[serde(default = "d_pl_max_severity")]
+    pub max_severity: Severity,
+    #[serde(default = "d_pl_classes")]
+    pub classes: Vec<sfd_contracts::finding::ActivityClass>,
+    /// Refuse while another open finding exists on the same entity.
+    #[serde(default = "yes")]
+    pub require_no_concurrent_finding: bool,
+    /// Refuse when the evidence or observations sent to the model contain text that reads
+    /// as an instruction, an approval or a statement about how to handle the finding.
+    #[serde(default = "yes")]
+    pub refuse_instruction_like_text: bool,
+}
+
+fn d_pl_max_severity() -> Severity {
+    Severity::Medium
+}
+fn d_pl_classes() -> Vec<sfd_contracts::finding::ActivityClass> {
+    use sfd_contracts::finding::ActivityClass::*;
+    vec![PeerToPeer, ContentDeliveryOrUpdate, ConnectivityCheck]
+}
+
+impl Default for PriorityLoweringConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            max_severity: d_pl_max_severity(),
+            classes: d_pl_classes(),
+            require_no_concurrent_finding: true,
+            refuse_instruction_like_text: true,
+        }
+    }
+}
+
+impl PriorityLoweringConfig {
+    fn validate(&self, errs: &mut Vec<ConfigError>) {
+        let e = |f: &str, m: &str| {
+            ConfigError::new(
+                "investigations",
+                format!("priority_lowering.{f}"),
+                m.to_owned(),
+            )
+        };
+        if self.max_severity >= Severity::Critical {
+            errs.push(e("max_severity", "must be below critical"));
+        }
+        if self.enabled && self.classes.is_empty() {
+            errs.push(e("classes", "needs at least one class when enabled"));
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -423,6 +484,7 @@ impl Default for InvestigationsConfig {
             packet: PacketLimits::default(),
             default_investigator: DefaultInvestigatorConfig::default(),
             benign_disposition: BenignDispositionConfig::default(),
+            priority_lowering: PriorityLoweringConfig::default(),
             swarm: SwarmConfig::default(),
         }
     }
@@ -537,7 +599,7 @@ fn d_queries_per_round() -> u32 {
     3
 }
 fn d_triage_output() -> u32 {
-    1024
+    2048
 }
 fn d_call_timeout() -> ConfigDuration {
     ConfigDuration::secs(180)
@@ -901,6 +963,7 @@ impl InvestigationsConfig {
             errs.push(e("queue", "every queue needs a positive capacity"));
         }
         self.benign_disposition.validate(&mut errs);
+        self.priority_lowering.validate(&mut errs);
         self.swarm.validate(&mut errs);
         if errs.is_empty() { Ok(()) } else { Err(errs) }
     }

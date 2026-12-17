@@ -159,3 +159,77 @@ async fn a_concurrent_finding_on_the_same_entity_clears_the_mark() {
         }
     }
 }
+
+#[tokio::test]
+async fn a_lowered_priority_still_counts_for_the_incident_and_is_cleared_by_company() {
+    let lowered = |severity| Disposition {
+        kind: DispositionKind::LowPriority,
+        basis: DispositionBasis::ModelAssessment {
+            activity_class: sfd_contracts::finding::ActivityClass::PeerToPeer,
+            evidence_refs: Vec::new(),
+            severity,
+        },
+        fact_ref: "e1".into(),
+        ..marked()
+    };
+    let set = |store: Store,
+               routing: sfd_findings::RoutingPolicy,
+               id: FindingId,
+               d: Disposition| async move {
+        let mut tx = store.begin_write().await.unwrap();
+        apply_update_in_with(
+            &mut tx,
+            &tenant(),
+            &routing,
+            &id,
+            None,
+            FindingUpdate::default(),
+            Some(AnalysisState::Complete),
+            RevisionActor::ModelStage {
+                stage: StageId::new("triage").unwrap(),
+                model: None,
+            },
+            UpdateOptions {
+                set_disposition: Some(d),
+                ..UpdateOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+        tx.commit().await.unwrap();
+    };
+    let (store, clock) = store().await;
+    let routing = routing(&["tracking"]);
+    let e = FindingEngine::new(policies(POLICY), routing.clone());
+    let a = created(&store, &clock, &e, obs(1, "ns:vol:host_042", 0)).await;
+    clock.advance_by(mins(31));
+    let b = created(&store, &clock, &e, obs(2, "ns:other:host_042", 30)).await;
+    let severity = finding(&store, &a).await.severity;
+    // Lowered inside an incident: its severity still counts.
+    set(store.clone(), routing.clone(), a.clone(), lowered(severity)).await;
+    set(store.clone(), routing.clone(), b.clone(), lowered(severity)).await;
+    assert_eq!(finding(&store, &a).await.priority, FindingPriority::Low);
+    let mut c = store.read().await.unwrap();
+    let id = Incidents::of_finding(&mut c, &tenant(), &a, None)
+        .await
+        .unwrap()
+        .expect("linked");
+    let detail = Incidents::get(&mut c, &tenant(), &id, None)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(detail.incident.severity, severity);
+    assert!(detail.members.iter().all(|m| !m.likely_benign));
+    drop(c);
+    // A third finding on the entity joins: both are back at normal priority.
+    clock.advance_by(mins(30));
+    created(&store, &clock, &e, obs(3, "ns:third:host_042", 60)).await;
+    for id in [&a, &b] {
+        let f = finding(&store, id).await;
+        assert_eq!(f.priority, FindingPriority::Normal);
+        assert_eq!(
+            f.disposition.unwrap().cleared.unwrap().reason,
+            DispositionClearReason::ConcurrentFinding
+        );
+    }
+}

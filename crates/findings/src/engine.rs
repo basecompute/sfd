@@ -954,6 +954,10 @@ impl FindingEngine {
                     DispositionClearReason::SeverityCritical,
                     format!("observation {oid} raised the finding to critical"),
                 ))
+            } else if let Some(detail) = crate::disposition::low_priority_outgrown(&finding) {
+                Some((DispositionClearReason::SeverityRaised, detail))
+            } else if d.kind == sfd_contracts::finding::DispositionKind::LowPriority {
+                None
             } else if let Some(reason) = ineligible {
                 Some((
                     DispositionClearReason::IneligibleObservation,

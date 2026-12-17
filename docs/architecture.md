@@ -59,6 +59,8 @@ A model may:
 - ask for evidence by naming a read-only capability offered to it;
 - ask for escalation to a stronger stage (advisory: the escalation gate decides);
 - recommend that a finding is likely benign, citing facts the host computed.
+- recommend a lower priority for a finding it keeps, naming a class of ordinary activity and
+  citing the evidence (only if `investigations.priority_lowering` is enabled; off by default).
 
 A model may not:
 
@@ -67,7 +69,13 @@ A model may not:
 - **close a finding.** A `dismiss` is recorded as an unconfirmed assessment; the finding
   stays open.
 - **silence an output.** A likely-benign recommendation alone only lowers priority.
-  Delivery stops only after an operator confirms it.
+  Delivery stops only after an operator confirms it. A lowered priority can never be
+  confirmed and never stops delivery.
+- **lower priority freely.** Where it is enabled, the host refuses it for mandatory, critical
+  and closed findings, above a configured severity, while another open finding exists on the
+  same entity, when the same answer raises the severity, and when anything the model was
+  sent contains instruction-like text. An operator can clear it; a later rise in severity
+  clears it.
 - **make an incident look safe by failing.** An invalid, timed-out or blocked model step is
   never a dismissal. An analysis that could not run is reported as pending, incomplete or
   denied, never as cleared.
@@ -81,8 +89,8 @@ A model may not:
   go below the deterministic rule's severity.
 
 One thing is not checked: whether cited evidence really says what the model claims. For
-that reason model facts are attributed to the model stage in the finding's history, and
-the limits above apply regardless.
+that reason model facts and a lowered priority are attributed to the model stage in the
+finding's history, and the limits above apply regardless.
 
 Telemetry is treated as untrusted text throughout. See [Security](security.md).
 

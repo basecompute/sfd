@@ -237,10 +237,12 @@ be more than one above the revision you sent. Always use the revision (and `ETag
 returned finding for the next write. The change is attributed to you (`operator` actor \
 `user:<user_id>`, or `token:<token_id>` for a service token), audited, and delivered to the \
 routed outputs.\n\n\
-`confirm_disposition` and `clear_disposition` act on the finding's `likely_benign` disposition \
-(`disposition`, recorded by the host on a model stage's recommendation) and never change its \
-status: confirming keeps it in force; clearing returns `priority` to normal and lets outputs \
-receive the finding again. Without a disposition in force they are 422.";
+`confirm_disposition` and `clear_disposition` act on the finding's disposition (`disposition`, \
+recorded by the host on a model stage's recommendation) and never change its status: \
+confirming a `likely_benign` disposition keeps it in force; clearing returns `priority` to \
+normal and lets outputs receive the finding again. A `low_priority` disposition can be \
+cleared but not confirmed. Without a disposition in force (or, for confirming, one that can \
+be confirmed) they are 422.";
 
 const STREAM_DOC: &str = "Server-sent events (`text/event-stream`). Events:\n\n\
 * `ready` (first, no `id`): `StreamReady`.\n\

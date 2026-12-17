@@ -162,22 +162,26 @@ pub async fn apply_update_in_with(
         }
     }
 
-    if options.set_disposition.is_some() {
+    if let Some(d) = &options.set_disposition {
         let mut after = finding.clone();
         if let Some(s) = &update.severity {
             after.severity = s.to;
         }
-        if let Some(why) = crate::disposition::guard(tx, tenant, &after)
-            .await
-            .map_err(LifecycleError::Internal)?
-        {
+        let raised = d.kind == sfd_contracts::finding::DispositionKind::LowPriority
+            && after.severity > finding.severity;
+        let why = match raised {
+            true => Some("severity_raised"),
+            false => crate::disposition::guard_for(tx, tenant, &after, d.kind)
+                .await
+                .map_err(LifecycleError::Internal)?,
+        };
+        if let Some(why) = why {
             return Err(LifecycleError::Invalid(format!(
                 "{}: {why}",
                 crate::disposition::DISPOSITION_REFUSED_ERROR
             )));
         }
     }
-
     crate::pending::flush_pending(tx, tenant, routing, &mut finding)
         .await
         .map_err(LifecycleError::Internal)?;
@@ -186,6 +190,16 @@ pub async fn apply_update_in_with(
     let mut revisions = Vec::new();
     if let Some(r) = finding.apply_update_by(update, now, actor.clone())? {
         revisions.push(r);
+    }
+    if let Some(detail) = crate::disposition::low_priority_outgrown(&finding)
+        && let Some(r) = finding.clear_disposition(
+            sfd_contracts::finding::DispositionClearReason::SeverityRaised,
+            Some(detail),
+            actor.clone(),
+            now,
+        )
+    {
+        revisions.push(r.by(actor.clone()));
     }
     if let Some(a) = analysis
         && let Some(r) = finding.set_analysis_state_by(a, now, actor.clone())

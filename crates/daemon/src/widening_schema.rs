@@ -459,6 +459,8 @@ use Class::{N, W};
 const TIMING: &str = "timing, retry or size bound: neither who sees data nor where it goes";
 const SWARM: &str = "how a gate-approved escalation stage is worked: the same role, routes, \
     approvals and budgets, and each specialist sees a subset of the stage's packet";
+const PRIORITY_LOWERING: &str = "whether a model stage may lower a finding's priority: the \
+    finding stays open at its severity and is still delivered";
 const INCIDENTS: &str = "which findings are grouped as related; incident listings are filtered \
     by classification and an investigation's sibling listing by pack visibility";
 const MAPPING: &str = "how a record is parsed (fields, kinds, times, entities, ids, limits); the \
@@ -3822,6 +3824,26 @@ const TABLE2: &[(&str, Class)] = &[
     (
         "investigations.benign_disposition.max_change_window",
         W("benign_max_change_window"),
+    ),
+    (
+        "investigations.priority_lowering.enabled",
+        N(PRIORITY_LOWERING),
+    ),
+    (
+        "investigations.priority_lowering.max_severity",
+        N(PRIORITY_LOWERING),
+    ),
+    (
+        "investigations.priority_lowering.classes",
+        N(PRIORITY_LOWERING),
+    ),
+    (
+        "investigations.priority_lowering.require_no_concurrent_finding",
+        N(PRIORITY_LOWERING),
+    ),
+    (
+        "investigations.priority_lowering.refuse_instruction_like_text",
+        N(PRIORITY_LOWERING),
     ),
     ("investigations.swarm.enabled", N(SWARM)),
     ("investigations.swarm.max_specialists", N(SWARM)),

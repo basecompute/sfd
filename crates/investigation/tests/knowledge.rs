@@ -408,6 +408,7 @@ fn input(knowledge: Vec<KnowledgePart>, max: usize) -> PacketInput<'static> {
         host_context_classification: Classification::Internal,
         host_facts: Vec::new(),
         disposition_offered: false,
+        priority_lowering: Vec::new(),
         knowledge,
         indicator_selection: false,
         proposed_facts_offered: false,
@@ -491,6 +492,7 @@ fn the_response_schema_offers_the_new_members_only_when_enabled() {
     );
     assert_eq!(plain, packet::narrowed_triage_schema());
     let on = packet::narrowed_schema_opts(SchemaOptions {
+        low_priority: &[],
         disposition: false,
         indicator: true,
         proposed_facts: true,

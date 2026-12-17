@@ -25,7 +25,8 @@ Two principles hold throughout:
 | `packet` | The bounded, deterministic, labelled incident packet |
 | `validate` | Validation of model decisions against the packet |
 | `facts` | Host-computed facts in the packet (recurrence, change records) |
-| `disposition` | The host's rules for a `likely_benign` recommendation |
+| `disposition` | The host's rules for a `likely_benign` or `low_priority` recommendation |
+| `untrusted` | A coarse check for instruction-like text in telemetry |
 | `query` | Bounded read-only evidence gathering |
 | `gate` | The escalation gate |
 | `swarm` | Specialist investigators inside an approved escalation stage |
@@ -204,6 +205,33 @@ a threshold reduces what reaches outputs. Threshold defaults and bounds: `lookba
 
 When the packet has no room for the host facts, or the gateway withholds one for its
 classification, a recommendation naming it is refused.
+
+### The `low_priority` disposition (`disposition`, `untrusted`)
+
+Off by default (`investigations.priority_lowering.enabled`). When it is on, a triage packet
+whose finding is inside the bounds carries `priority_lowering_offered` in its header, and a
+final `dismiss` or `emit_finding` answer may state `disposition: {kind: low_priority,
+activity_class, evidence_refs}`. The host records it only when every check holds, and
+records every check that did not (`checks_failed`; `reason` is the first):
+
+| Code | Check |
+|---|---|
+| `disabled`, `not_a_final_decision`, `no_finding` | the feature is on, the decision is final, the finding exists |
+| `mandatory_rule`, `critical_severity`, `finding_closed`, `disposition_in_force`, `no_engine_record` | fixed bounds, also enforced where the finding is written |
+| `severity_above_limit` | the finding is at or below `max_severity` |
+| `class_not_allowed`, `incomplete_recommendation` | the class is configured; a class and evidence are named |
+| `evidence_not_cited` | every named part is a citation of the same decision that resolved to stored evidence |
+| `severity_raise_proposed`, `uncertain` | the answer does not also propose a higher severity or state high or unknown uncertainty |
+| `concurrent_finding_on_entity`, `other_open_finding_on_entity` | no other open finding on the entity in the episode, and none of medium severity or higher at normal priority at all |
+| `instruction_like_text` | nothing in the investigation's observations or the evidence sent reads as an instruction, an approval or handling advice (`untrusted::instruction_like`; signature names and other ruleset-written fields are skipped) |
+| `specialists_disagree` | as for `likely_benign` |
+
+When the bounds do not hold at packet time the response schema has no `low_priority` form,
+so such an answer is invalid output rather than a refusal. The text check is a list of
+phrases and a prose-shape test; it errs towards refusing and is not a defence on its own. A
+`low_priority` disposition cannot be confirmed (`Finding::confirm_disposition`), does not
+count as likely benign for an incident's severity, and is cleared when the finding's
+severity rises above the severity it was recorded at.
 
 ### What is never stored or shown (`model`, `ops`)
 

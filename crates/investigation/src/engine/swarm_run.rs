@@ -231,7 +231,7 @@ impl Orchestrator {
                 "pack": f.pack_id.as_str(),
                 "severity": f.severity.as_str(),
                 "status": f.status.as_str(),
-                "likely_benign": f.disposition_in_force(),
+                "likely_benign": f.likely_benign_in_force(),
                 "entities_in_common": common,
                 "linked_by": m.reason.kind.as_str(),
                 "first_observed_at": f.first_observed_at.to_rfc3339(),

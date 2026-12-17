@@ -80,6 +80,14 @@ describe('likely-benign disposition', () => {
     expect(dispositionParam('none')).toBe('none');
   });
 
+  it('a priority lowered by a model stage is not shown as a likely-benign mark', () => {
+    const low = disposition({ kind: 'low_priority', fact_ref: 'e1', basis: { kind: 'model_assessment', activity_class: 'peer_to_peer', evidence_refs: ['ev_1'], severity: 'medium' } });
+    render(<DispositionBadge disposition={low} />);
+    expect(screen.getByText('Priority lowered by a model stage')).toBeInTheDocument();
+    expect(screen.queryByText(/Likely benign/)).toBeNull();
+    expect(basisLine(low.basis)).toBe('Model assessment: recognised as peer to peer, citing 1 evidence item');
+  });
+
   it('badges distinguish unconfirmed, confirmed and cleared; priority shows only when low unless asked', () => {
     const { rerender, container } = render(<DispositionBadge disposition={disposition()} />);
     expect(screen.getByTestId('disposition-badge')).toHaveAttribute('data-state', 'unconfirmed');

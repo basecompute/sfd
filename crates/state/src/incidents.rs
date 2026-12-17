@@ -82,6 +82,8 @@ pub struct IncidentMember {
     pub severity: Severity,
     pub status: FindingStatus,
     pub likely_benign: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub low_priority: bool,
     pub classification: Classification,
     pub first_activity: DateTime<Utc>,
     pub last_activity: DateTime<Utc>,
@@ -251,7 +253,8 @@ impl Incidents {
             finding_type: finding.finding_type.to_string(),
             severity: finding.severity,
             status: finding.status,
-            likely_benign: finding.disposition_in_force(),
+            likely_benign: finding.likely_benign_in_force(),
+            low_priority: finding.disposition_in_force() && !finding.likely_benign_in_force(),
             classification: finding.classification,
             first_activity: finding.first_observed_at,
             last_activity: finding.last_observed_at,
@@ -605,7 +608,7 @@ impl Incidents {
             let members = Self::members_in(tx, tenant, &incident_id).await?;
             let benign: BTreeSet<&FindingId> = members
                 .iter()
-                .filter(|m| m.likely_benign && &m.finding_id != fid)
+                .filter(|m| (m.likely_benign || m.low_priority) && &m.finding_id != fid)
                 .map(|m| &m.finding_id)
                 .collect();
             if !benign.is_empty() {

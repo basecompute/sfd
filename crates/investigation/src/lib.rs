@@ -16,6 +16,7 @@ pub mod planner;
 pub mod query;
 pub mod store;
 pub mod swarm;
+pub mod untrusted;
 pub mod validate;
 pub mod worker;
 

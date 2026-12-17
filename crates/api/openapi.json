@@ -792,7 +792,7 @@
             "type": "string"
           },
           "kind": {
-            "description": "`likely_benign`.",
+            "description": "`likely_benign` or `low_priority`.",
             "type": "string"
           },
           "recommended_by": {
@@ -2100,7 +2100,7 @@
         "type": "string"
       },
       "Disposition": {
-        "description": "A typed, audited note the host recorded on a model stage's recommendation, after checking\nit against a host-computed fact. It never changes the finding's status or severity: a\nfinding marked `likely_benign` stays open. While `state` is `active` or `confirmed` the\nfinding's `priority` is `low` and outputs do not receive it unless they set\n`deliver_likely_benign`; `cleared` keeps the record with the reason.",
+        "description": "A typed, audited note the host recorded on a model stage's recommendation, after checking\nit against its own rules. It never changes the finding's status or severity. While `state`\nis `active` or `confirmed` the finding's `priority` is `low`. A `likely_benign` disposition\nrests on a host-computed fact; once an operator confirms it, outputs do not receive the\nfinding unless they set `deliver_likely_benign`. A `low_priority` disposition rests on the\nmodel stage's own assessment: it cannot be confirmed and never withholds delivery.\n`cleared` keeps the record with the reason.",
         "properties": {
           "basis": {
             "$ref": "#/components/schemas/DispositionBasis"
@@ -2126,11 +2126,11 @@
             ]
           },
           "fact_ref": {
-            "description": "The packet reference of the host fact the model named (`k1`, `g1`, ...).",
+            "description": "The packet reference the model named: a host fact (`k1`, `g1`, ...) for\n`likely_benign`, the first cited evidence part (`e1`, ...) for `low_priority`.",
             "type": "string"
           },
           "kind": {
-            "description": "`likely_benign`.",
+            "description": "`likely_benign` or `low_priority`.",
             "type": "string"
           },
           "recommended_by": {
@@ -2156,8 +2156,15 @@
         "type": "object"
       },
       "DispositionBasis": {
-        "description": "The host-computed fact a disposition rests on. `kind` is `recurrence` (the same signal on\nthe same entity on earlier days at the same time of day) or `change_record` (a planned\nchange recorded by a source trusted for context); the other fields depend on it.",
+        "description": "What a disposition rests on. `kind` is `recurrence` (the same signal on the same entity on\nearlier days at the same time of day), `change_record` (a planned change recorded by a\nsource trusted for context) or, for a `low_priority` disposition only, `model_assessment`\n(a model stage's own reading of the evidence it cited; the host checked its bounds, not\nthe reading). The other fields depend on it.",
         "properties": {
+          "activity_class": {
+            "description": "`model_assessment`: the class of ordinary activity the stage named (`peer_to_peer`,\n`content_delivery_or_update`, `security_testing`, `connectivity_check`,\n`other_recognised`).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "change_id": {
             "description": "`change_record`: the record's id, kind, window and the source that recorded it.",
             "type": [
@@ -2191,6 +2198,16 @@
             "format": "date-time",
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "evidence_refs": {
+            "description": "`model_assessment`: the stored evidence the stage cited for it.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
               "null"
             ]
           },
@@ -2251,6 +2268,17 @@
             "type": [
               "integer",
               "null"
+            ]
+          },
+          "severity": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Severity",
+                "description": "`model_assessment`: the finding's severity when the priority was lowered. A later\nrise clears the disposition."
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "signal_type": {
@@ -2343,8 +2371,15 @@
         "type": "string"
       },
       "DispositionOutcome": {
-        "description": "The host's answer to one `likely_benign` recommendation of a model stage. Host-written:\nreason codes, packet references and counts only (no model text).",
+        "description": "The host's answer to one disposition recommendation of a model stage. Host-written:\nreason codes, packet references and counts only (no model text).",
         "properties": {
+          "activity_class": {
+            "description": "`low_priority`: the class of activity the stage named.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "at": {
             "format": "date-time",
             "type": "string"
@@ -2361,6 +2396,13 @@
             "format": "int32",
             "minimum": 0,
             "type": "integer"
+          },
+          "checks_failed": {
+            "description": "`low_priority`: every bound that did not hold (`reason` is the first).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "detail": {
             "type": [
@@ -2387,6 +2429,13 @@
               "type": "array"
             },
             "type": "array"
+          },
+          "kind": {
+            "description": "`low_priority` when that was recommended; omitted for `likely_benign`.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "model": {
             "type": [
@@ -5778,7 +5827,7 @@
             "type": "array"
           },
           "dispositions": {
-            "description": "What the host did with each `likely_benign` recommendation of a model stage (newest\nlast, at most 8; omitted when there was none).",
+            "description": "What the host did with each disposition recommendation of a model stage (newest\nlast, at most 8; omitted when there was none).",
             "items": {
               "$ref": "#/components/schemas/DispositionOutcome"
             },
@@ -16420,7 +16469,7 @@
         }
       },
       "patch": {
-        "description": "Applies an operator lifecycle action under optimistic concurrency. Send `If-Match: \"<revision>\"` with the revision you read (the finding's `ETag`); a missing `If-Match` is 428, a stale one is 412 `revision_conflict` with `current_revision` and `changes_since` (the revisions written since yours, with their change kinds and actors, so you can say for example \"updated by the engine since you opened it\"). Re-read and retry.\n\nThe engine applies any pending coalesced content (observations held for the current 5-minute bucket) as its own revision immediately before your transition, so the resulting revision may be more than one above the revision you sent. Always use the revision (and `ETag`) of the returned finding for the next write. The change is attributed to you (`operator` actor `user:<user_id>`, or `token:<token_id>` for a service token), audited, and delivered to the routed outputs.\n\n`confirm_disposition` and `clear_disposition` act on the finding's `likely_benign` disposition (`disposition`, recorded by the host on a model stage's recommendation) and never change its status: confirming keeps it in force; clearing returns `priority` to normal and lets outputs receive the finding again. Without a disposition in force they are 422.",
+        "description": "Applies an operator lifecycle action under optimistic concurrency. Send `If-Match: \"<revision>\"` with the revision you read (the finding's `ETag`); a missing `If-Match` is 428, a stale one is 412 `revision_conflict` with `current_revision` and `changes_since` (the revisions written since yours, with their change kinds and actors, so you can say for example \"updated by the engine since you opened it\"). Re-read and retry.\n\nThe engine applies any pending coalesced content (observations held for the current 5-minute bucket) as its own revision immediately before your transition, so the resulting revision may be more than one above the revision you sent. Always use the revision (and `ETag`) of the returned finding for the next write. The change is attributed to you (`operator` actor `user:<user_id>`, or `token:<token_id>` for a service token), audited, and delivered to the routed outputs.\n\n`confirm_disposition` and `clear_disposition` act on the finding's disposition (`disposition`, recorded by the host on a model stage's recommendation) and never change its status: confirming a `likely_benign` disposition keeps it in force; clearing returns `priority` to normal and lets outputs receive the finding again. A `low_priority` disposition can be cleared but not confirmed. Without a disposition in force (or, for confirming, one that can be confirmed) they are 422.",
         "operationId": "updateFinding",
         "parameters": [
           {

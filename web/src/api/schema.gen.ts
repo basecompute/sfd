@@ -652,7 +652,7 @@ export type paths = {
          *
          *     The engine applies any pending coalesced content (observations held for the current 5-minute bucket) as its own revision immediately before your transition, so the resulting revision may be more than one above the revision you sent. Always use the revision (and `ETag`) of the returned finding for the next write. The change is attributed to you (`operator` actor `user:<user_id>`, or `token:<token_id>` for a service token), audited, and delivered to the routed outputs.
          *
-         *     `confirm_disposition` and `clear_disposition` act on the finding's `likely_benign` disposition (`disposition`, recorded by the host on a model stage's recommendation) and never change its status: confirming keeps it in force; clearing returns `priority` to normal and lets outputs receive the finding again. Without a disposition in force they are 422.
+         *     `confirm_disposition` and `clear_disposition` act on the finding's disposition (`disposition`, recorded by the host on a model stage's recommendation) and never change its status: confirming a `likely_benign` disposition keeps it in force; clearing returns `priority` to normal and lets outputs receive the finding again. A `low_priority` disposition can be cleared but not confirmed. Without a disposition in force (or, for confirming, one that can be confirmed) they are 422.
          */
         patch: operations["updateFinding"];
         trace?: never;
@@ -2014,7 +2014,7 @@ export type components = {
             cleared?: components["schemas"]["DispositionCleared"] | null;
             confirmed?: components["schemas"]["DispositionConfirmation"] | null;
             fact_ref: string;
-            /** @description `likely_benign`. */
+            /** @description `likely_benign` or `low_priority`. */
             kind: string;
             recommended_by: components["schemas"]["DispositionSource"];
             /** Format: date-time */
@@ -2462,18 +2462,23 @@ export type components = {
         DiffOp: "added" | "removed" | "changed";
         /**
          * @description A typed, audited note the host recorded on a model stage's recommendation, after checking
-         *     it against a host-computed fact. It never changes the finding's status or severity: a
-         *     finding marked `likely_benign` stays open. While `state` is `active` or `confirmed` the
-         *     finding's `priority` is `low` and outputs do not receive it unless they set
-         *     `deliver_likely_benign`; `cleared` keeps the record with the reason.
+         *     it against its own rules. It never changes the finding's status or severity. While `state`
+         *     is `active` or `confirmed` the finding's `priority` is `low`. A `likely_benign` disposition
+         *     rests on a host-computed fact; once an operator confirms it, outputs do not receive the
+         *     finding unless they set `deliver_likely_benign`. A `low_priority` disposition rests on the
+         *     model stage's own assessment: it cannot be confirmed and never withholds delivery.
+         *     `cleared` keeps the record with the reason.
          */
         Disposition: {
             basis: components["schemas"]["DispositionBasis"];
             cleared?: components["schemas"]["DispositionCleared"] | null;
             confirmed?: components["schemas"]["DispositionConfirmation"] | null;
-            /** @description The packet reference of the host fact the model named (`k1`, `g1`, ...). */
+            /**
+             * @description The packet reference the model named: a host fact (`k1`, `g1`, ...) for
+             *     `likely_benign`, the first cited evidence part (`e1`, ...) for `low_priority`.
+             */
             fact_ref: string;
-            /** @description `likely_benign`. */
+            /** @description `likely_benign` or `low_priority`. */
             kind: string;
             recommended_by: components["schemas"]["DispositionSource"];
             /** Format: date-time */
@@ -2482,11 +2487,19 @@ export type components = {
             state: string;
         };
         /**
-         * @description The host-computed fact a disposition rests on. `kind` is `recurrence` (the same signal on
-         *     the same entity on earlier days at the same time of day) or `change_record` (a planned
-         *     change recorded by a source trusted for context); the other fields depend on it.
+         * @description What a disposition rests on. `kind` is `recurrence` (the same signal on the same entity on
+         *     earlier days at the same time of day), `change_record` (a planned change recorded by a
+         *     source trusted for context) or, for a `low_priority` disposition only, `model_assessment`
+         *     (a model stage's own reading of the evidence it cited; the host checked its bounds, not
+         *     the reading). The other fields depend on it.
          */
         DispositionBasis: {
+            /**
+             * @description `model_assessment`: the class of ordinary activity the stage named (`peer_to_peer`,
+             *     `content_delivery_or_update`, `security_testing`, `connectivity_check`,
+             *     `other_recognised`).
+             */
+            activity_class?: string | null;
             /** @description `change_record`: the record's id, kind, window and the source that recorded it. */
             change_id?: string | null;
             change_kind?: string | null;
@@ -2496,6 +2509,8 @@ export type components = {
             distinct_days?: number | null;
             /** Format: date-time */
             ends_at?: string | null;
+            /** @description `model_assessment`: the stored evidence the stage cited for it. */
+            evidence_refs?: string[] | null;
             /** Format: date-time */
             first_prior_at?: string | null;
             kind: string;
@@ -2526,6 +2541,7 @@ export type components = {
              * @description `recurrence`: earlier observations in the lookback.
              */
             prior_occurrences?: number | null;
+            severity?: components["schemas"]["Severity"] | null;
             /** @description `recurrence`: the signal type. */
             signal_type?: string | null;
             source_id?: string | null;
@@ -2559,10 +2575,12 @@ export type components = {
          */
         DispositionFilter: "none" | "active" | "confirmed" | "cleared";
         /**
-         * @description The host's answer to one `likely_benign` recommendation of a model stage. Host-written:
+         * @description The host's answer to one disposition recommendation of a model stage. Host-written:
          *     reason codes, packet references and counts only (no model text).
          */
         DispositionOutcome: {
+            /** @description `low_priority`: the class of activity the stage named. */
+            activity_class?: string | null;
             /** Format: date-time */
             at: string;
             /** @description The basis honoured and its reference, e.g. `recurrence (k1)`. */
@@ -2572,6 +2590,8 @@ export type components = {
              * @description 1-based model call number within the investigation.
              */
             call: number;
+            /** @description `low_priority`: every bound that did not hold (`reason` is the first). */
+            checks_failed?: string[];
             detail?: string | null;
             /** @description The packet references the stage named. */
             fact_refs?: string[];
@@ -2581,6 +2601,8 @@ export type components = {
              *     the reason it does not]`.
              */
             host_facts?: string[][];
+            /** @description `low_priority` when that was recommended; omitted for `likely_benign`. */
+            kind?: string | null;
             model?: string | null;
             /**
              * @description `honoured`, `not_recommended`, or the reason code of the refusal (for example
@@ -3757,7 +3779,7 @@ export type components = {
             /** @description What each stage's applied draft contributed to the finding (newest last, at most 8). */
             contributions: components["schemas"]["StageContribution"][];
             /**
-             * @description What the host did with each `likely_benign` recommendation of a model stage (newest
+             * @description What the host did with each disposition recommendation of a model stage (newest
              *     last, at most 8; omitted when there was none).
              */
             dispositions?: components["schemas"]["DispositionOutcome"][];

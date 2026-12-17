@@ -122,10 +122,19 @@ pub struct FindingDraft {
 #[serde(deny_unknown_fields)]
 pub struct DispositionRecommendation {
     pub kind: crate::finding::DispositionKind,
-    /// Packet references of the host-authored facts it rests on (a recurrence fact or a
-    /// change record). At least one is required; the host checks each against the packet.
-    #[schemars(length(min = 1, max = 8))]
+    /// `likely_benign`: packet references of the host-authored facts it rests on (a
+    /// recurrence fact or a change record). At least one; the host checks each.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(length(max = 8))]
     pub fact_refs: Vec<CitedRef>,
+    /// `low_priority`: the class of ordinary activity the model recognised.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub activity_class: Option<crate::finding::ActivityClass>,
+    /// `low_priority`: packet references of the evidence that shows the class. At least one;
+    /// the host refuses any that was not sent or holds no stored evidence.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(length(max = 8))]
+    pub evidence_refs: Vec<CitedRef>,
 }
 
 /// Most host facts a [`DispositionRecommendation`] may cite.
@@ -299,10 +308,17 @@ impl TriageDecision {
         }
 
         if let Some(d) = &self.disposition {
-            if d.fact_refs.is_empty() {
+            let low = d.kind == crate::finding::DispositionKind::LowPriority;
+            if !low && d.fact_refs.is_empty() {
                 return Err(ContractError::invalid(
                     "disposition.fact_refs",
                     "needs at least 1 item(s)",
+                ));
+            }
+            if d.evidence_refs.len() > MAX_DISPOSITION_FACT_REFS {
+                return Err(ContractError::invalid(
+                    "disposition.evidence_refs",
+                    format!("more than {MAX_DISPOSITION_FACT_REFS} items"),
                 ));
             }
             if d.fact_refs.len() > MAX_DISPOSITION_FACT_REFS {

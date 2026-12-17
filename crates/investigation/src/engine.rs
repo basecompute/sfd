@@ -158,6 +158,7 @@ pub(crate) struct Material {
     pub related_note: Option<String>,
     pub host_facts: Vec<packet::HostFactPart>,
     pub disposition_offered: bool,
+    pub priority_lowering: Vec<sfd_contracts::finding::ActivityClass>,
     pub knowledge: Vec<packet::KnowledgePart>,
     pub proposed_facts_offered: bool,
     pub offered: Vec<Offered>,
@@ -2198,6 +2199,17 @@ impl Orchestrator {
                     .await?
                     .is_none();
         }
+        let pl = &job.cfg.investigations.priority_lowering;
+        let mut priority_lowering = Vec::new();
+        if let Some(f) = finding
+            .as_ref()
+            .filter(|f| pl.enabled && !job.run.mandatory && f.severity <= pl.max_severity)
+            && sfd_findings::disposition::guard_low_priority(&mut conn, t, f)
+                .await?
+                .is_none()
+        {
+            priority_lowering = pl.classes.clone();
+        }
         let has_indicators = finding.as_ref().is_some_and(|f| {
             let records: Vec<sfd_contracts::Evidence> =
                 prov.values().filter_map(|p| p.record.clone()).collect();
@@ -2257,6 +2269,7 @@ impl Orchestrator {
             related_note,
             host_facts,
             disposition_offered,
+            priority_lowering,
             knowledge: knowledge_parts,
             proposed_facts_offered,
             offered,
@@ -2349,6 +2362,7 @@ impl Orchestrator {
                 .unwrap_or(sfd_contracts::Classification::Unknown),
             host_facts: m.host_facts.clone(),
             disposition_offered: m.disposition_offered,
+            priority_lowering: m.priority_lowering.clone(),
             knowledge: m.knowledge.clone(),
             indicator_selection: indicator_selection && allowed_gather,
             proposed_facts_offered: m.proposed_facts_offered,
@@ -3035,6 +3049,7 @@ impl Orchestrator {
                                     })
                                     .collect(),
                                 disposition_offered: packet.disposition_offered,
+                                priority_lowering_offered: !packet.priority_lowering.is_empty(),
                             };
                             if job
                                 .run
@@ -3401,7 +3416,8 @@ impl Orchestrator {
             self.store_proposed_facts(tx, job, sd, finding).await?;
         }
         let rec = sd.decision.disposition.as_ref();
-        if rec.is_none() && !(sd.disposition_offered && final_decision) {
+        let offered = sd.disposition_offered || sd.priority_lowering_offered;
+        if rec.is_none() && !(offered && final_decision) {
             return Ok(());
         }
         let now = tx.now();
@@ -3427,9 +3443,16 @@ impl Orchestrator {
                 .as_ref()
                 .filter(|s| s.lead_stage(&sd.stage) && s.disagreement)
                 .map(|_| "specialists_disagree"),
+            lowering: &job.cfg.investigations.priority_lowering,
+            resolved: &sd.resolved,
+            sent_evidence: &sd.sent_evidence,
+            severity_estimate: sd.decision.severity_estimate,
+            uncertainty: sd.decision.uncertainty,
         };
         let eval = Box::pin(crate::disposition::evaluate(tx, &ctx, finding, rec)).await?;
         let repo = self.inner.repo.clone();
+        job.pending_disposition = eval.disposition;
+        job.run.dispositions.push(eval.outcome.clone());
         if eval.outcome.recommended {
             repo.bump(tx, "disposition/recommended", 1).await?;
             if !eval.outcome.honoured {
@@ -3445,8 +3468,6 @@ impl Orchestrator {
         } else {
             repo.bump(tx, "disposition/not_recommended", 1).await?;
         }
-        job.pending_disposition = eval.disposition;
-        job.run.dispositions.push(eval.outcome);
         let n = job.run.dispositions.len();
         if n > crate::model::DispositionOutcome::MAX_KEPT {
             job.run
@@ -3605,8 +3626,14 @@ impl Orchestrator {
         repo.bump(tx, "disposition/refused", 1).await?;
         repo.bump(tx, &format!("disposition/refused/{reason}"), 1)
             .await?;
+        let kind = job
+            .run
+            .dispositions
+            .last()
+            .and_then(|o| o.kind.clone())
+            .unwrap_or_else(|| "likely_benign".to_owned());
         let text = format!(
-            "likely_benign recommendation refused by the host: {reason}{}; the decision is handled as usual",
+            "{kind} recommendation refused by the host: {reason}{}; the decision is handled as usual",
             detail.map_or(String::new(), |d| format!(" ({d})"))
         );
         let mut s = step(StepKind::Validation, now, StepOutcome::Denied);
@@ -3647,7 +3674,12 @@ impl Orchestrator {
         .await?;
         let mut s = step(StepKind::Validation, now, StepOutcome::Succeeded);
         s.detail = Some(format!(
-            "likely_benign disposition recorded by the host on host fact {} ({}); the finding stays open at its severity, priority low",
+            "{} disposition recorded by the host on {} {} ({}); the finding stays open at its severity, priority low",
+            d.kind.as_str(),
+            match d.kind {
+                sfd_contracts::finding::DispositionKind::LikelyBenign => "host fact",
+                sfd_contracts::finding::DispositionKind::LowPriority => "cited evidence",
+            },
             d.fact_ref,
             d.basis.kind_str()
         ));

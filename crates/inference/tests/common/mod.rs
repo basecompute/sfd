@@ -239,3 +239,19 @@ pub fn schema_json() -> Value {
         "additionalProperties": false
     })
 }
+
+pub async fn local_superfluid_serves(models: &[&str]) -> bool {
+    let Ok(client) = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(3))
+        .build()
+    else {
+        return false;
+    };
+    let Ok(resp) = client.get("http://127.0.0.1:8453/v1/models").send().await else {
+        return false;
+    };
+    let Ok(body) = resp.text().await else {
+        return false;
+    };
+    models.iter().all(|m| body.contains(&format!("\"{m}\"")))
+}

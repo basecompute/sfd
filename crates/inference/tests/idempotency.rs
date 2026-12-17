@@ -231,6 +231,10 @@ async fn live_superfluid_enforces_keys() {
         println!("SKIPPED: nothing listens on 127.0.0.1:8453 (no local Superfluid running)");
         return;
     }
+    if !local_superfluid_serves(&["basecompute/Qwen3-8B"]).await {
+        println!("SKIPPED: the running server does not serve basecompute/Qwen3-8B");
+        return;
+    }
     let mut env = Env::new(NetworkMode::LocalOnly).await;
     env.loopback_ports = vec![8453];
     let yaml = "providers:\n  local:\n    type: superfluid\n    endpoint: http://127.0.0.1:8453\n    trust_zone: local\n    enabled: true\n    timeout: 120s\n    models:\n      basecompute/Qwen3-8B: {reasoning: off}\n    pricing:\n      basecompute/Qwen3-8B: {input_usd_per_mtok: 1.0, output_usd_per_mtok: 1.0}\nroles:\n  r:\n    primary: {provider: local, model: basecompute/Qwen3-8B}\n";

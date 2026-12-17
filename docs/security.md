@@ -34,10 +34,18 @@ instructions:
   incident's own data. A failed or blocked model step is never treated as "cleared".
 - Text shown in outputs (for example Slack) is sanitised so that mentions and links cannot
   be forged.
+- Where priority lowering is enabled (it is off by default), the host also refuses to lower
+  a finding's priority when anything the model was sent contains text that reads as an
+  instruction, an approval or advice on how to handle the finding. This check is a phrase
+  list and a test for prose in fields that normally hold names. It is a second barrier, not
+  a guarantee: text that avoids the list passes it, and so does traffic that merely imitates
+  an ordinary class (for example malware that uses a peer-to-peer protocol).
 
 The host does **not** check whether cited evidence says what a model claims. The limits on
 what a model can change exist for that reason. See [Architecture](architecture.md) and
-[`crates/investigation/README.md`](../crates/investigation/README.md).
+[`crates/investigation/README.md`](../crates/investigation/README.md). What planted text
+achieved against one local model is measured in
+[Evaluation](evaluation.md#prompt-injection).
 
 ## Classification and clearance
 

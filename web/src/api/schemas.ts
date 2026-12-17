@@ -55,6 +55,9 @@ export const DispositionBasis = z.object({
   starts_at: optTs,
   ends_at: optTs,
   source_id: optStr,
+  activity_class: optStr,
+  evidence_refs: z.array(z.string()).nullish(),
+  severity: optStr,
 });
 export type DispositionBasis = z.infer<typeof DispositionBasis>;
 

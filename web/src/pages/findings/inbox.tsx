@@ -307,7 +307,7 @@ function Filters({
         value={search.priority}
         onChange={(v) => setSearch({ priority: v })}
         options={PRIORITIES.map((p) => ({ value: p, label: humanize(p) }))}
-        note="Priority is low while a likely-benign mark is in force."
+        note="Priority is low while a likely-benign mark or a model stage's lowered priority is in force."
       />
       <div className="flex flex-col gap-0.5">
         <Label htmlFor="f-range">Updated</Label>

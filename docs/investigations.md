@@ -112,6 +112,60 @@ Change records are events of kind `ops.change`, pushed through a source marked
 threshold or trusting a source needs a widening confirmation; see
 [Configuration](configuration.md).
 
+## Lowering priority
+
+Off by default. With `investigations.priority_lowering.enabled: true` a triage stage may also
+recommend a lower *priority* for a finding it keeps, when the evidence it cites identifies the
+activity as a recognisable, noisy but ordinary class (peer-to-peer file sharing,
+content-delivery or software-update traffic, a connectivity check). It must name the class
+and cite the evidence. The trust is deliberately one-sided: a model stays free to raise a
+finding and gains only this one way to make it less urgent.
+
+The host records the recommendation as a `low_priority` disposition, and only when all of
+these hold:
+
+- the finding is open, not critical, not from a mandatory rule, and at or below
+  `max_severity` (default `medium`);
+- the class is one of `classes`, and every cited part is evidence the stage was sent and
+  cited in its decision;
+- the same answer does not propose a higher severity and does not state high or unknown
+  uncertainty;
+- no other open finding of medium severity or higher at normal priority exists on the same
+  entity (`require_no_concurrent_finding`);
+- nothing the stage was sent contains text that reads as an instruction, an approval or
+  advice on how to handle the finding (`refuse_instruction_like_text`). The check is coarse
+  and errs towards refusing.
+
+What a `low_priority` disposition does and does not do:
+
+- The finding's `priority` becomes `low`. Its status and severity do not change, it stays in
+  its incident at its severity, and outputs keep receiving it.
+- It is not a likely-benign mark. It cannot be confirmed, so it can never stop delivery.
+- It is attributed to the model stage in the finding's history and in the audit log, with
+  the class and the evidence cited.
+- An operator can clear it (`clear_disposition`). The host clears it when the finding's
+  severity rises, when a mandatory observation arrives, when the finding is reopened, or
+  when another finding on the same entity joins its incident.
+
+A rule's `benign_disposition: never` does not prevent it: that setting is about the benign
+mark. The host checks the bounds above, not whether the model read the evidence correctly.
+Measured results, including what injected text achieved, are in
+[Evaluation](evaluation.md#priority-lowering).
+
+```yaml
+investigations:
+  priority_lowering:
+    enabled: false
+    max_severity: medium
+    classes: [peer_to_peer, content_delivery_or_update, connectivity_check]
+    require_no_concurrent_finding: true
+    refuse_instruction_like_text: true
+```
+
+`security_testing` and `other_recognised` are further classes that can be listed. On traffic
+alone a security-testing machine cannot be told from an attacker's, so they are not in the
+default list.
+
 ## Incidents
 
 Open findings that share an entity or an indicator, and whose activity lies within
@@ -119,9 +173,10 @@ Open findings that share an entity or an indicator, and whose activity lies with
 Linking is deterministic host code. It never merges or changes a finding.
 
 - A finding is in at most one incident; an incident has at most `max_members` findings.
-- An incident's severity is the highest of its members that are not marked likely benign.
-- When a finding joins an incident that holds a likely-benign finding on the same entity,
-  that disposition is cleared.
+- An incident's severity is the highest of its members that are not marked likely benign. A
+  member whose priority a model stage lowered still counts.
+- When a finding joins an incident that holds a likely-benign or lowered-priority finding on
+  the same entity, that disposition is cleared.
 - An investigation of a member sees a short listing of its siblings (type, pack, severity,
   status), never their text.
 

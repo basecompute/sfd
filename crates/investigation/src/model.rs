@@ -365,6 +365,8 @@ pub struct StoredDecision {
     pub host_facts: Vec<(String, crate::packet::HostFactKind)>,
     #[serde(default)]
     pub disposition_offered: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub priority_lowering_offered: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -375,8 +377,16 @@ pub struct DispositionOutcome {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
     pub recommended: bool,
+    /// The recommended kind when it is not `likely_benign`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub activity_class: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fact_refs: Vec<String>,
+    /// Every bound that did not hold (`reason` is the first).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub checks_failed: Vec<String>,
     pub honoured: bool,
     pub reason: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]

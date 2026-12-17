@@ -161,6 +161,7 @@ pub fn contradiction(
             }
             None
         }
+        DispositionBasis::ModelAssessment { .. } => None,
         DispositionBasis::ChangeRecord {
             change_id,
             starts_at,
@@ -206,6 +207,62 @@ pub async fn guard<D: Db>(
         .keys()
         .next()
         .map(|k| crate::policy::ineligibility_code(k)))
+}
+
+/// Why a `low_priority` disposition in force no longer holds: the severity rose after it.
+pub fn low_priority_outgrown(finding: &Finding) -> Option<String> {
+    let d = finding.disposition.as_ref().filter(|d| d.in_force())?;
+    match &d.basis {
+        DispositionBasis::ModelAssessment { severity, .. } if finding.severity > *severity => {
+            Some(format!(
+                "severity rose from {} to {} after the priority was lowered",
+                severity.as_str(),
+                finding.severity.as_str()
+            ))
+        }
+        _ => None,
+    }
+}
+
+/// The bounds on a `low_priority` disposition that do not depend on configuration. A rule's
+/// `benign_disposition: never` does not apply: that concerns the benign mark.
+pub async fn guard_low_priority<D: Db>(
+    db: &mut D,
+    tenant: &TenantId,
+    finding: &Finding,
+) -> Result<Option<&'static str>, FindingsError> {
+    if finding.status.is_closed() {
+        return Ok(Some("finding_closed"));
+    }
+    if finding.severity >= Severity::Critical {
+        return Ok(Some("critical_severity"));
+    }
+    if finding.disposition_in_force() {
+        return Ok(Some("disposition_in_force"));
+    }
+    let ledger = crate::pending::read_ledger(db, tenant, &finding.finding_id).await?;
+    let Some(l) = ledger else {
+        return Ok(Some("no_engine_record"));
+    };
+    if l.mandatory_observations > 0 {
+        return Ok(Some("mandatory_rule"));
+    }
+    Ok(None)
+}
+
+/// [`guard`] or [`guard_low_priority`], by the disposition's kind.
+pub async fn guard_for<D: Db>(
+    db: &mut D,
+    tenant: &TenantId,
+    finding: &Finding,
+    kind: sfd_contracts::finding::DispositionKind,
+) -> Result<Option<&'static str>, FindingsError> {
+    match kind {
+        sfd_contracts::finding::DispositionKind::LikelyBenign => guard(db, tenant, finding).await,
+        sfd_contracts::finding::DispositionKind::LowPriority => {
+            guard_low_priority(db, tenant, finding).await
+        }
+    }
 }
 
 /// What an operator does with a disposition in force.
@@ -274,7 +331,7 @@ impl FindingOps {
             return Err(LifecycleError::Conflict(format!(
                 "finding {id} has no disposition {}",
                 match action {
-                    DispositionAction::Confirm => "awaiting confirmation",
+                    DispositionAction::Confirm => "that can be confirmed",
                     DispositionAction::Clear => "in force",
                 }
             )));

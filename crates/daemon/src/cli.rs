@@ -1043,6 +1043,21 @@ pub fn describe(loaded: &LoadedConfig) -> String {
                     "off"
                 },
             );
+            let pl = &a.investigations.priority_lowering;
+            if a.investigations.enabled && pl.enabled {
+                let _ = writeln!(
+                    o,
+                    "  priority lowering: on (a triage stage may recommend low priority for a \
+                     finding it recognises as {}; severity at most {}; the finding stays open \
+                     at its severity and is still delivered; an operator can clear it)",
+                    pl.classes
+                        .iter()
+                        .map(|c| c.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    pl.max_severity.as_str()
+                );
+            }
             let b = &a.investigations.benign_disposition;
             if a.investigations.enabled && b.enabled {
                 let trusted: Vec<String> =

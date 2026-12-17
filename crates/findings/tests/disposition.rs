@@ -805,3 +805,112 @@ async fn the_ledger_aggregates_do_not_depend_on_arrival_order_or_batching() {
     assert_eq!(ledgers[0], ledgers[2]);
     let _ = FindingEventType::Updated;
 }
+
+fn lowered(severity: Severity) -> Disposition {
+    Disposition {
+        kind: DispositionKind::LowPriority,
+        basis: DispositionBasis::ModelAssessment {
+            activity_class: sfd_contracts::finding::ActivityClass::PeerToPeer,
+            evidence_refs: Vec::new(),
+            severity,
+        },
+        fact_ref: "e1".into(),
+        ..recurrence(&obs(1, KEY, 0), None)
+    }
+}
+
+#[tokio::test]
+async fn a_lowered_priority_keeps_delivery_and_its_own_bounds() {
+    // A rule that can never be marked likely benign can still be lowered in priority; the
+    // bounds on mandatory and critical findings stay.
+    for (name, o, want) in [
+        (
+            "rule opt-out",
+            signal(obs(1, "k1", 0), "network.never", false),
+            None,
+        ),
+        (
+            "critical",
+            with_severity(obs(1, "k2", 0), Severity::Critical),
+            Some("critical_severity"),
+        ),
+        (
+            "mandatory rule",
+            mandatory(obs(1, "k3", 0)),
+            Some("mandatory_rule"),
+        ),
+    ] {
+        let (store, clock) = store().await;
+        let r = routes();
+        let e = FindingEngine::new(policies(POLICIES), r.clone());
+        let id = created(&store, &clock, &e, o.clone()).await;
+        let before = finding(&store, &id).await;
+        match (want, set(&store, &r, &id, lowered(before.severity)).await) {
+            (None, Ok(f)) => {
+                assert_eq!(f.priority, FindingPriority::Low, "{name}");
+                assert_eq!((f.severity, f.status), (before.severity, before.status));
+                assert!(!f.likely_benign_in_force(), "{name}");
+                let sent = deliveries(&store).await;
+                assert!(
+                    sent.contains(&("tracking".into(), f.revision, "finding.updated".into())),
+                    "{name}: still delivered: {sent:?}"
+                );
+                let ops = FindingOps::new(store.clone(), r.clone());
+                let confirm = ops
+                    .disposition(
+                        &tenant(),
+                        &id,
+                        f.revision,
+                        DispositionAction::Confirm,
+                        "ana",
+                    )
+                    .await;
+                assert!(
+                    matches!(confirm, Err(LifecycleError::Conflict(_))),
+                    "{name}"
+                );
+                assert!(f.clone().validate().is_ok());
+                let mut forged = f.clone();
+                forged.disposition.as_mut().unwrap().state = DispositionState::Confirmed;
+                assert!(forged.validate().is_err(), "never confirmed");
+            }
+            (Some(code), Err(LifecycleError::Invalid(m))) => {
+                assert!(m.ends_with(code), "{name}: {m}");
+                assert_eq!(finding(&store, &id).await, before, "{name}");
+            }
+            (w, g) => panic!("{name}: wanted {w:?}, got {g:?}"),
+        }
+    }
+
+    // A raise in the same write refuses it.
+    let (store, clock) = store().await;
+    let r = routes();
+    let e = FindingEngine::new(policies(POLICIES), r.clone());
+    let id = created(&store, &clock, &e, obs(1, "k4", 0)).await;
+    let before = finding(&store, &id).await;
+    let mut tx = store.begin_write().await.unwrap();
+    let err = apply_update_in_with(
+        &mut tx,
+        &tenant(),
+        &r,
+        &id,
+        None,
+        FindingUpdate {
+            severity: Some(sfd_contracts::finding::SeverityUpdate {
+                to: Severity::High,
+                reason: "model estimate".into(),
+                evidence_refs: vec![],
+            }),
+            ..FindingUpdate::default()
+        },
+        None,
+        model(),
+        UpdateOptions {
+            set_disposition: Some(lowered(before.severity)),
+            ..UpdateOptions::default()
+        },
+    )
+    .await
+    .unwrap_err();
+    assert!(err.to_string().ends_with("severity_raised"), "{err}");
+}

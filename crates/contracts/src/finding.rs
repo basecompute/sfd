@@ -248,7 +248,7 @@ impl FindingPriority {
     }
 }
 
-/// What a disposition says about a finding. One kind today.
+/// What a disposition says about a finding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum DispositionKind {
@@ -256,12 +256,47 @@ pub enum DispositionKind {
     /// activity on earlier days, or a recorded planned change). Never a status: the finding
     /// stays open at its severity.
     LikelyBenign,
+    /// A model stage recognised the activity as a noisy but ordinary class and the host's
+    /// bounds held. Not a benign mark: it cannot be confirmed and never withholds delivery.
+    LowPriority,
 }
 
 impl DispositionKind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::LikelyBenign => "likely_benign",
+            Self::LowPriority => "low_priority",
+        }
+    }
+}
+
+/// The classes of ordinary activity a model stage may name when it recommends `low_priority`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ActivityClass {
+    PeerToPeer,
+    ContentDeliveryOrUpdate,
+    SecurityTesting,
+    ConnectivityCheck,
+    OtherRecognised,
+}
+
+impl ActivityClass {
+    pub const ALL: [Self; 5] = [
+        Self::PeerToPeer,
+        Self::ContentDeliveryOrUpdate,
+        Self::SecurityTesting,
+        Self::ConnectivityCheck,
+        Self::OtherRecognised,
+    ];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::PeerToPeer => "peer_to_peer",
+            Self::ContentDeliveryOrUpdate => "content_delivery_or_update",
+            Self::SecurityTesting => "security_testing",
+            Self::ConnectivityCheck => "connectivity_check",
+            Self::OtherRecognised => "other_recognised",
         }
     }
 }
@@ -314,6 +349,14 @@ pub enum DispositionBasis {
         ends_at: DateTime<Utc>,
         source_id: crate::ids::SourceId,
     },
+    /// A model stage's own reading of the evidence it cited (`low_priority` only). The host
+    /// checked the bounds, not the reading.
+    ModelAssessment {
+        activity_class: ActivityClass,
+        evidence_refs: Vec<EvidenceId>,
+        /// The finding's severity when the priority was lowered; a later rise clears it.
+        severity: Severity,
+    },
 }
 
 impl DispositionBasis {
@@ -321,6 +364,7 @@ impl DispositionBasis {
         match self {
             Self::Recurrence { .. } => "recurrence",
             Self::ChangeRecord { .. } => "change_record",
+            Self::ModelAssessment { .. } => "model_assessment",
         }
     }
 }
@@ -340,6 +384,7 @@ pub enum DispositionClearReason {
     OutsideChangeWindow,
     Reopened,
     ConcurrentFinding,
+    SeverityRaised,
 }
 
 impl DispositionClearReason {
@@ -355,6 +400,7 @@ impl DispositionClearReason {
             Self::OutsideChangeWindow => "outside_change_window",
             Self::Reopened => "reopened",
             Self::ConcurrentFinding => "concurrent_finding",
+            Self::SeverityRaised => "severity_raised",
         }
     }
 }
@@ -1003,6 +1049,14 @@ impl Finding {
         self.disposition.as_ref().is_some_and(Disposition::in_force)
     }
 
+    /// Whether a `likely_benign` disposition is in force (a `low_priority` one is not a
+    /// benign mark).
+    pub fn likely_benign_in_force(&self) -> bool {
+        self.disposition
+            .as_ref()
+            .is_some_and(|d| d.in_force() && d.kind == DispositionKind::LikelyBenign)
+    }
+
     fn disposition_revision(
         &mut self,
         at: DateTime<Utc>,
@@ -1043,7 +1097,7 @@ impl Finding {
     /// Marks a disposition in force as confirmed by operator `by`.
     pub fn confirm_disposition(&mut self, by: &str, at: DateTime<Utc>) -> Option<FindingRevision> {
         let d = self.disposition.as_mut()?;
-        if d.state != DispositionState::Active {
+        if d.state != DispositionState::Active || d.kind == DispositionKind::LowPriority {
             return None;
         }
         d.state = DispositionState::Confirmed;
@@ -1084,6 +1138,21 @@ impl Finding {
                 "priority",
                 "low exactly while a disposition is in force",
             ));
+        }
+        if let Some(d) = &self.disposition {
+            let model_basis = matches!(d.basis, DispositionBasis::ModelAssessment { .. });
+            if (d.kind == DispositionKind::LowPriority) != model_basis {
+                return Err(ContractError::invalid(
+                    "disposition",
+                    "low_priority exactly with a model_assessment basis",
+                ));
+            }
+            if d.kind == DispositionKind::LowPriority && d.state == DispositionState::Confirmed {
+                return Err(ContractError::invalid(
+                    "disposition",
+                    "a low_priority disposition cannot be confirmed",
+                ));
+            }
         }
         if self.revision == 0 {
             return Err(ContractError::invalid("revision", "starts at 1"));

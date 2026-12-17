@@ -26,7 +26,7 @@ only for the sink call timeout, idle polling and the shutdown grace, through the
 - `pending`: per-finding ledger, pending-content index, observation-to-finding index.
 - `update`: content updates from model stages and other non-operator callers.
 - `lifecycle`: operator actions and external reconciliation.
-- `disposition`: the `likely_benign` disposition.
+- `disposition`: the `likely_benign` and `low_priority` dispositions.
 - `synthetic`: synthetic test findings.
 - `worker`, `backoff`: the delivery worker.
 
