@@ -2,7 +2,7 @@
 //! `EventPipeline` (dedupe, watermarks, the caller's processors) inside a [`ReplaySandbox`].
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -103,6 +103,12 @@ impl ReplayRun {
     /// Closes the sandbox and returns the report.
     pub async fn close(self) -> Result<ReplayReport, ReplayError> {
         self.sandbox.close().await?;
+        Ok(self.report)
+    }
+
+    /// As [`close`](Self::close), keeping a copy of the sandbox's state store at `state`.
+    pub async fn close_keeping_state(self, state: &Path) -> Result<ReplayReport, ReplayError> {
+        self.sandbox.close_keeping(Some(state)).await?;
         Ok(self.report)
     }
 }

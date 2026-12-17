@@ -88,9 +88,27 @@ impl ReplaySandbox {
 
     /// Closes the store, then removes the directory.
     pub async fn close(self) -> Result<(), ReplayError> {
+        self.close_keeping(None).await
+    }
+
+    /// As [`close`](Self::close), first copying the closed state store to `keep`.
+    pub async fn close_keeping(self, keep: Option<&Path>) -> Result<(), ReplayError> {
         let Self { store, dir, .. } = self;
         store.close().await;
         drop(store);
+        if let Some(dest) = keep {
+            for suffix in ["", "-wal"] {
+                let from = dir.path().join(format!("state.db{suffix}"));
+                if !from.exists() {
+                    continue;
+                }
+                let mut to = dest.as_os_str().to_owned();
+                to.push(suffix);
+                std::fs::copy(&from, &to).map_err(|e| {
+                    ReplayError::Sandbox(format!("cannot keep the state store: {e}"))
+                })?;
+            }
+        }
         dir.close()
             .map_err(|e| ReplayError::Sandbox(format!("cannot remove sandbox directory: {e}")))
     }

@@ -87,6 +87,9 @@ pub struct RunArgs {
     /// doubtful); without it such a run exits 6.
     #[arg(long)]
     pub allow_warnings: bool,
+    /// Keep a copy of the sandbox's state store here (for offline analysis of a replay).
+    #[arg(long, hide = true)]
+    pub keep_state: Option<PathBuf>,
 }
 
 fn parse_deployment_id(s: &str) -> Result<String, String> {
@@ -286,17 +289,19 @@ async fn run(args: &RunArgs) -> Result<(), Fail> {
         }
         Err(e) => return Err(Fail(EXIT_FAILURE, e)),
     }
-    if let Some(out) = &args.out
-        && is_within(out, &data_dir)
-    {
-        return Err(Fail(
-            EXIT_USAGE,
-            format!(
-                "--out {} is inside the daemon's data directory {}; replay never writes there",
-                out.display(),
-                data_dir.display()
-            ),
-        ));
+    for (flag, path) in [("--out", &args.out), ("--keep-state", &args.keep_state)] {
+        if let Some(out) = path
+            && is_within(out, &data_dir)
+        {
+            return Err(Fail(
+                EXIT_USAGE,
+                format!(
+                    "{flag} {} is inside the daemon's data directory {}; replay never writes there",
+                    out.display(),
+                    data_dir.display()
+                ),
+            ));
+        }
     }
     for p in args
         .archive
@@ -472,10 +477,11 @@ async fn run(args: &RunArgs) -> Result<(), Fail> {
     run.attach_evaluation(recorded)
         .await
         .map_err(|e| Fail(EXIT_FAILURE, format!("reading the replay's results: {e}")))?;
-    let report = run
-        .close()
-        .await
-        .map_err(|e| Fail(EXIT_FAILURE, format!("closing the sandbox: {e}")))?;
+    let closed = match &args.keep_state {
+        Some(path) => run.close_keeping_state(path).await,
+        None => run.close().await,
+    };
+    let report = closed.map_err(|e| Fail(EXIT_FAILURE, format!("closing the sandbox: {e}")))?;
 
     let snap = stage.metrics().snapshot();
     let mut plugin_failures = Vec::new();
