@@ -1,15 +1,17 @@
 fixture: suricata-ids-alerts
 description: >-
   High-severity alerts become one finding per signature and host (12 alerts of one signature
-  in 44 minutes are one finding); the medium-severity dynamic-DNS alerts on the beaconing
-  host corroborate its anomalies; medium and low-severity alerts on a host without an anomaly
+  in 44 minutes are one finding); an alert on a server's response is a finding on the client
+  of the flow; the medium-severity dynamic-DNS alerts on the beaconing host corroborate its
+  anomalies; a severity-1 policy alert rated Minor by its rule set is a finding; medium and
+  low-severity alerts and unrated or informational policy alerts on a host without an anomaly
   produce no finding. The beaconing scenario's own findings are unchanged.
 label: anomaly
 expect:
   findings:
     - type: security.ids_alert
       entity: {type: host, id: 10.0.0.14}
-      count: 2
+      count: 4
       severity: high
       delivered_to: [webhook]
     - type: security.ids_corroborated_anomaly
@@ -35,4 +37,5 @@ expect:
       tolerance: 5m
   must_not_fire:
     - {entity: {type: host, id: 10.0.0.11}}
+    - {entity: {type: host, id: 198.51.100.66}}
     - {type: security.suspected_data_exfiltration}

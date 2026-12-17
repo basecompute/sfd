@@ -1,5 +1,5 @@
 id: suricata-ids-alerts
-description: "SYNTHETIC. The beaconing scenario as Suricata EVE JSON plus IDS alerts with synthetic signatures (local-rule sids of 9000000 and above, not a real rule set): 12 high-severity alerts of one signature on 10.0.0.14 from 03:00 to 03:44 and one of another signature at 06:10; medium-severity dynamic-DNS alerts on the beaconing host 10.0.0.12 at 04:29:51 and hourly; medium and low-severity alerts on 10.0.0.11 from 02:00 to 02:25, which has no anomaly."
+description: "SYNTHETIC. The beaconing scenario as Suricata EVE JSON plus IDS alerts with synthetic signatures (local-rule sids of 9000000 and above, not a real rule set): 12 high-severity alerts of one signature on 10.0.0.14 from 03:00 to 03:44 and one of another signature at 06:10; one high-severity alert on a server response to 10.0.0.14 at 05:15 (packet source 198.51.100.66); medium-severity dynamic-DNS alerts on the beaconing host 10.0.0.12 at 04:29:51 and hourly; medium and low-severity alerts on 10.0.0.11 from 02:00 to 02:25 and severity-1 policy alerts, unrated or rated Informational, from 02:40 to 02:49; that host has no anomaly. One severity-1 policy alert rated Minor on 10.0.0.14 at 06:40."
 data: synthetic
 generator: {name: sfd-packs-network-v1, seed: 102, scenario: beaconing+ids-alerts}
 format: raw

@@ -55,6 +55,9 @@ pub struct ThresholdSpec {
     pub window: String,
     #[serde(default)]
     pub group_by: Vec<String>,
+    /// Count events with different values of this field instead of all events.
+    #[serde(default)]
+    pub distinct: Option<String>,
 }
 
 fn string_or_number<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
@@ -101,6 +104,7 @@ pub(crate) struct Threshold {
     pub count: u32,
     pub window: TimeDelta,
     pub group_by: Vec<FieldRef>,
+    pub distinct: Option<FieldRef>,
 }
 
 /// Coverage documentation for one rule.
@@ -134,6 +138,7 @@ impl std::fmt::Debug for RuleSet {
 }
 
 const MAX_THRESHOLD_COUNT: u32 = 1_000_000;
+const MAX_DISTINCT_COUNT: u32 = 10_000;
 
 pub(crate) fn valid_rule_id(id: &str) -> bool {
     let b = id.as_bytes();
@@ -493,10 +498,37 @@ fn validate_rule(
                     Err(m) => ferr(&format!("threshold.group_by[{j}]"), m),
                 }
             }
+            if t.distinct.is_some() && t.count > MAX_DISTINCT_COUNT {
+                ferr(
+                    "threshold.count",
+                    format!("must be at most {MAX_DISTINCT_COUNT} with threshold.distinct"),
+                );
+            }
+            let distinct = match t.distinct.as_deref().map(|d| FieldRef::parse(d, false)) {
+                None => None,
+                Some(Ok(
+                    FieldRef::EventId
+                    | FieldRef::EventTime
+                    | FieldRef::RuleId
+                    | FieldRef::DetectorId,
+                )) => {
+                    ferr(
+                        "threshold.distinct",
+                        "must be a field whose values repeat between events".into(),
+                    );
+                    None
+                }
+                Some(Ok(f)) => Some(f),
+                Some(Err(m)) => {
+                    ferr("threshold.distinct", m);
+                    None
+                }
+            };
             window.map(|window| Threshold {
                 count: t.count,
                 window,
                 group_by,
+                distinct,
             })
         }
     };

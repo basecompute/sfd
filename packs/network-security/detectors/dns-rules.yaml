@@ -5,7 +5,9 @@ description: Deterministic DNS rules.
 rules:
   - id: dns-long-query-burst
     version: 1
-    description: Many very long query names from one host (data encoded in DNS labels).
+    description: >-
+      Many different very long query names from one host (data encoded in DNS labels).
+      Repeated lookups of the same long name count once.
     kinds: [dns.query]
     condition: size(attributes.query) > 60
     severity: medium
@@ -19,3 +21,4 @@ rules:
       count: 20
       window: 10m
       group_by: [entity.host]
+      distinct: attributes.query

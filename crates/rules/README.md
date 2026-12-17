@@ -85,7 +85,8 @@ decides the result. Counters are metrics, not state: a retried batch is counted 
 length since the Unix epoch. Each (rule, group key, window) fires at most once, when its
 count reaches `count`. Which windows fire does not depend on arrival order or batch
 boundaries. A late event is counted, but does not fire a window the watermark has already
-passed. Corrections are not counted.
+passed. Corrections are not counted. With `distinct: <field>` the count is of different
+values of that field (events without it are not counted, and `count` is at most 10,000).
 
 **Cooldown (`suppress_for`).** At most one observation per (rule, dedupe key, period),
 with periods aligned to multiples of the cooldown length.

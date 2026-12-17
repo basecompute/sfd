@@ -703,6 +703,24 @@ fn network_events(s: NetScenario) -> (Vec<Flow>, Vec<Dns>) {
                 });
                 t += 30;
             }
+            const LONG_NAMES: [&str; 8] = [
+                "prod-eu-pixel-collector-1376320029.eu-west-1.elb.example-cloud.test",
+                "a8465e90a660811e69ed11253861fb69-683373881.us-east-1.elb.example-cloud.test",
+                "p4-fvhtpy5cqbcaq-euwwgx65lsqbbyjd-if-v6exp3-v4.metric.example-cdn.test",
+                "fab29c09de5479b5f03e-4cfeaf03dbb63a7bd8dd33717bd23d72.ssl.cf1.example-cdn.test",
+                "greenhouse-prod-api-router-1186874998.us-east-1.elb.example-cloud.test",
+                "ssp-sync-layer7-lb-1265291584.ap-northeast-1.elb.example-cloud.test",
+                "a5944ae64e394b93bdc4d12c4767f684f.profile.yto50.edge.example-cdn.test",
+                "d3b07384d113edec49eaa6238ad5ff00-1f3870be274f6c49b3e31a0c6728957f.example-cdn.test",
+            ];
+            for i in 0..160usize {
+                dns.push(Dns {
+                    t: (T0 + 3 * HOUR) as f64 + i as f64 * 3.5 + rng.range(0.0, 0.5),
+                    uid: format!("D{}", rng.token(17, B62)),
+                    orig: HOSTS[0],
+                    query: LONG_NAMES[i % LONG_NAMES.len()].to_string(),
+                });
+            }
         }
         _ => {}
     }
@@ -788,21 +806,41 @@ struct Alert {
     signature: &'static str,
     category: &'static str,
     severity: i64,
+    reply: bool,
+    rated: Option<&'static str>,
 }
 
 fn eve_alert(a: &Alert, n: usize) -> String {
+    let client_port = 41000 + (n as i64 * 131) % 20000;
+    let (src_port, dest_port, flow) = if a.reply {
+        (
+            a.dest_port,
+            client_port,
+            format!(
+                ",\"direction\":\"to_client\",\"flow\":{{\"src_ip\":\"{}\",\"dest_ip\":\"{}\",\"src_port\":{},\"dest_port\":{}}}",
+                a.dest, a.src, client_port, a.dest_port
+            ),
+        )
+    } else {
+        (client_port, a.dest_port, String::new())
+    };
+    let rated = a.rated.map_or(String::new(), |r| {
+        format!(",\"metadata\":{{\"signature_severity\":[\"{r}\"]}}")
+    });
     format!(
-        "{{\"timestamp\":\"{}\",\"flow_id\":{},\"in_iface\":\"eth0\",\"event_type\":\"alert\",\"src_ip\":\"{}\",\"src_port\":{},\"dest_ip\":\"{}\",\"dest_port\":{},\"proto\":\"TCP\",\"alert\":{{\"action\":\"allowed\",\"gid\":1,\"signature_id\":{},\"rev\":1,\"signature\":\"{}\",\"category\":\"{}\",\"severity\":{}}}}}",
+        "{{\"timestamp\":\"{}\",\"flow_id\":{},\"in_iface\":\"eth0\",\"event_type\":\"alert\",\"src_ip\":\"{}\",\"src_port\":{},\"dest_ip\":\"{}\",\"dest_port\":{},\"proto\":\"TCP\",\"alert\":{{\"action\":\"allowed\",\"gid\":1,\"signature_id\":{},\"rev\":1,\"signature\":\"{}\",\"category\":\"{}\",\"severity\":{}{}}}{}}}",
         eve_time(a.t),
         flow_id(&format!("A{n}-{}", a.sid)),
         a.src,
-        41000 + (n as i64 * 131) % 20000,
+        src_port,
         a.dest,
-        a.dest_port,
+        dest_port,
         a.sid,
         a.signature,
         a.category,
-        a.severity
+        a.severity,
+        rated,
+        flow
     )
 }
 
@@ -884,6 +922,8 @@ fn ids_alerts() -> Vec<Alert> {
             signature: "SFD-SYNTHETIC MALWARE Known Trojan Check-in",
             category: "A Network Trojan was detected",
             severity: 1,
+            reply: false,
+            rated: None,
         });
     }
     out.push(Alert {
@@ -895,6 +935,8 @@ fn ids_alerts() -> Vec<Alert> {
         signature: "SFD-SYNTHETIC EXPLOIT Remote Code Execution Attempt",
         category: "Attempted Administrator Privilege Gain",
         severity: 1,
+        reply: false,
+        rated: None,
     });
     for h in 0..4 {
         out.push(Alert {
@@ -906,6 +948,8 @@ fn ids_alerts() -> Vec<Alert> {
             signature: "SFD-SYNTHETIC POLICY Dynamic DNS Domain Query",
             category: "Potentially Bad Traffic",
             severity: 2,
+            reply: false,
+            rated: None,
         });
     }
     for i in 0..6 {
@@ -918,6 +962,8 @@ fn ids_alerts() -> Vec<Alert> {
             signature: "SFD-SYNTHETIC SCAN Potential SSH Scan",
             category: "Attempted Information Leak",
             severity: 2,
+            reply: false,
+            rated: None,
         });
         out.push(Alert {
             t: at(2, i * 5, 45),
@@ -928,8 +974,51 @@ fn ids_alerts() -> Vec<Alert> {
             signature: "SFD-SYNTHETIC INFO Outdated SSH Client Version",
             category: "Not Suspicious Traffic",
             severity: 3,
+            reply: false,
+            rated: None,
         });
     }
+    out.push(Alert {
+        t: at(5, 15, 0),
+        src: "198.51.100.66",
+        dest: HOSTS[3],
+        dest_port: 443,
+        sid: 9_000_103,
+        signature: "SFD-SYNTHETIC MALWARE Command and Control Server Response",
+        category: "Malware Command and Control Activity Detected",
+        severity: 1,
+        reply: true,
+        rated: None,
+    });
+    for (i, rated) in [None, None, Some("Informational"), Some("Informational")]
+        .into_iter()
+        .enumerate()
+    {
+        out.push(Alert {
+            t: at(2, 40 + i as i64 * 3, 12),
+            src: HOSTS[0],
+            dest: "198.51.100.90",
+            dest_port: 6881,
+            sid: 9_000_302,
+            signature: "SFD-SYNTHETIC POLICY Peer-to-Peer Client Traffic",
+            category: "Potential Corporate Privacy Violation",
+            severity: 1,
+            reply: false,
+            rated,
+        });
+    }
+    out.push(Alert {
+        t: at(6, 40, 0),
+        src: HOSTS[3],
+        dest: "198.51.100.91",
+        dest_port: 3333,
+        sid: 9_000_303,
+        signature: "SFD-SYNTHETIC POLICY Coin Miner Pool Check-in",
+        category: "Potential Corporate Privacy Violation",
+        severity: 1,
+        reply: false,
+        rated: Some("Minor"),
+    });
     out
 }
 
