@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # usage: scripts/eval/run.sh <captures.tsv> <pcap root> <out root> <dev|test> [process|replay|all]
-# captures.tsv: the capture list (docs/evaluation-captures.tsv). Each pcap is looked up as
+# captures.tsv: the capture list (scripts/eval/captures.tsv). Each pcap is looked up as
 # <pcap root>/<capture>/**/<file name from the list's url>. Nothing is downloaded.
 #   RULES, CLASSIFICATION  Suricata rules file and classification.config
 #   JOBS                   captures processed in parallel (default 4)

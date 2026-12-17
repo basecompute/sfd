@@ -39,7 +39,7 @@ repository, `https://mcfp.felk.cvut.cz/publicDatasets/`.
 | IoT-23: IoT malware on a Raspberry Pi, labelled per connection | 13 captures |
 | `CTU-Normal-*` and two IoT-23 honeypot captures: no malware | 20 captures |
 
-[`evaluation-captures.tsv`](evaluation-captures.tsv) lists every capture with its URL, size,
+[`scripts/eval/captures.tsv`](../scripts/eval/captures.tsv) lists every capture with its URL, size,
 SHA-256, family, split and infected host. No capture is redistributed here.
 
 IoT-23 is published under CC BY and asks to be referenced as: "Stratosphere Laboratory. A
@@ -214,14 +214,14 @@ fields an attacker controls or could control, and each was compared with an unat
 
 ## Reproducing
 
-The scripts download nothing. Fetch the captures in `evaluation-captures.tsv` into
+The scripts download nothing. Fetch the captures in `scripts/eval/captures.tsv` into
 `<pcaps>/<capture>/`, concatenate the Emerging Threats Open rule files (without the
 IP-reputation files) into one file, and build `sfd`. Docker runs Zeek and Suricata.
 
 ```sh
 export RULES=/path/to/eval.rules CLASSIFICATION=/path/to/classification.config
-scripts/eval/run.sh docs/evaluation-captures.tsv <pcaps> <out> test
-python3 scripts/eval/score.py docs/evaluation-captures.tsv <out> test --labels <pcaps>
+scripts/eval/run.sh scripts/eval/captures.tsv <pcaps> <out> test
+python3 scripts/eval/score.py scripts/eval/captures.tsv <out> test --labels <pcaps>
 ```
 
 The investigation stage needs the replay states and an OpenAI-compatible model server
@@ -229,8 +229,8 @@ The investigation stage needs the replay states and an OpenAI-compatible model s
 
 ```sh
 KEEP_STATE=1 SOURCE_CLASSIFICATION=internal MODES=full REPORTS=<kept> \
-  scripts/eval/run.sh docs/evaluation-captures.tsv <pcaps> <out> test replay
-python3 scripts/eval/score.py docs/evaluation-captures.tsv <out> test --json <scores.json>
+  scripts/eval/run.sh scripts/eval/captures.tsv <pcaps> <out> test replay
+python3 scripts/eval/score.py scripts/eval/captures.tsv <out> test --json <scores.json>
 cargo build --release -p sfd-daemon --example triage_eval
 python3 scripts/eval/investigate.py <scores.json> <kept> <work> --cap 1000 --jobs 4
 python3 scripts/eval/score_investigations.py <scores.json> <work>
