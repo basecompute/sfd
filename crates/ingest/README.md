@@ -96,7 +96,10 @@ either source:
 - `proto` (lower-cased), `service` (= `app_proto`), `duration` (= `flow.age`), `orig_bytes`,
   `resp_bytes`, `conn_state` (= `flow.state`), `id.resp_p`;
 - `query`, `qtype_name`, `rcode_name`;
-- host = `src_ip`, destination = `dest_ip` (for a DNS answer, host = `dest_ip`).
+- host = `src_ip`, destination = `dest_ip` (for a DNS answer, host = `dest_ip`);
+- for an alert, host and destination are the flow's client and server (`flow.src_ip`,
+  `flow.dest_ip`) when Suricata reports them, so an alert on a server's response is keyed on
+  the same host as the flow; otherwise the packet's `src_ip` and `dest_ip`.
 
 Differences from Zeek:
 - `conn_state` uses Suricata's words (`closed`, `established`).

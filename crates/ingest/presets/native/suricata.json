@@ -5,7 +5,7 @@
     {"key": "sensor", "from": ["host"]},
     {"key": "proto", "from": ["proto"], "transform": "lowercase"},
     {"key": "service", "from": ["app_proto"]},
-    {"key": "id.resp_p", "from": ["dest_port"]},
+    {"key": "id.resp_p", "from": ["flow.dest_port", "dest_port"]},
     {"key": "orig_bytes", "from": ["flow.bytes_toserver"]},
     {"key": "resp_bytes", "from": ["flow.bytes_toclient"]},
     {"key": "orig_pkts", "from": ["flow.pkts_toserver"]},
@@ -56,6 +56,16 @@
       "kind": "dns.answer",
       "entities": [{"type": "host", "field": "dest_ip", "required": true}],
       "attributes": {"include": ["proto", "query", "qtype_name", "rcode_name", "dns.answers", "dns.grouped"]},
+      "identity": {"basis": "content"}
+    },
+    {
+      "when": [{"field": "event_type", "equals": "alert"}, {"field": "flow.src_ip", "present": true}, {"field": "flow.dest_ip", "present": true}],
+      "kind": "ids.alert",
+      "entities": [
+        {"type": "host", "field": "flow.src_ip"},
+        {"type": "destination", "field": "flow.dest_ip"}
+      ],
+      "attributes": {"include": ["signature_id", "signature", "category", "severity", "action", "proto", "service", "src_port", "id.resp_p", "alert.gid", "alert.rev", "alert.metadata"]},
       "identity": {"basis": "content"}
     },
     {

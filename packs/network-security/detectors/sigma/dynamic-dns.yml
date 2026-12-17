@@ -10,6 +10,19 @@ detection:
     query|endswith:
       - .duckdns.org
       - .no-ip.org
+      - .no-ip.com
+      - .no-ip.biz
+      - .ddns.net
+      - .hopto.org
+      - .zapto.org
+      - .sytes.net
+      - .myftp.org
+      - .serveftp.com
+      - .servehttp.com
+      - .dyndns.org
       - .dynu.net
+      - .dynu.com
+      - .3322.org
+      - .changeip.com
   condition: selection
 level: low
