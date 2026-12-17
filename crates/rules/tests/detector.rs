@@ -270,6 +270,51 @@ async fn count_in_window() {
 }
 
 #[tokio::test]
+async fn distinct_threshold_counts_different_values() {
+    let rule = with(
+        base_rule("spray"),
+        json!({"threshold": {"count": 3, "window": "10m", "group_by": ["entity.host"], "distinct": "entity.account"}}),
+    );
+    let det = det_cfg(vec![rule], json!({}));
+    let mut st = MemState::default();
+    let mut evs = Vec::new();
+    for i in 0..8 {
+        evs.push(fail(
+            &format!("r{i}"),
+            i * 10,
+            ["alice", "bob"][i as usize % 2],
+        ));
+    }
+    assert!(run(&det, &mut st, &events(evs)).await.is_empty());
+    let drafts = run(
+        &det,
+        &mut st,
+        &events(vec![fail("c", 200, "carol"), fail("d", 210, "dave")]),
+    )
+    .await;
+    assert_eq!(drafts.len(), 1);
+    assert_eq!(drafts[0].observed_value, Some(json!(3)));
+    assert_eq!(
+        attr(&drafts[0], "threshold")["distinct"],
+        json!("entity.account")
+    );
+}
+
+#[test]
+fn distinct_threshold_is_validated() {
+    let bad = |distinct: &str, count: u32| {
+        let rule = with(
+            base_rule("x"),
+            json!({"threshold": {"count": count, "window": "10m", "distinct": distinct}}),
+        );
+        build_rule_detector(&json!({"id": "d", "version": "1", "rules": [rule]})).is_err()
+    };
+    assert!(bad("event_id", 3));
+    assert!(bad("entity.account", 10_001));
+    assert!(!bad("entity.account", 10_000));
+}
+
+#[tokio::test]
 async fn threshold_classification_is_the_join_of_counted_events() {
     let det = det_cfg(vec![threshold_rule()], json!({}));
     let mut st = MemState::default();

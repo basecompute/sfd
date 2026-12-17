@@ -12,6 +12,7 @@ reference.
 | [Investigations](investigations.md) | Triage, escalation, the specialist swarm, the likely-benign disposition, incidents, budgets |
 | [Knowledge](knowledge.md) | Knowledge sources and their modes, live lookups, case memory, environment facts |
 | [Detection packs](detection-packs.md) | What the shipped packs detect, what telemetry they need, replaying recorded data |
+| [Evaluation](evaluation.md) | Detection and false-positive rates of the network pack on public malware and normal captures |
 | [Security](security.md) | Threat-model summary, hardening, reporting a vulnerability |
 | [Operations](operations.md) | Health, metrics, backup and restore, upgrade, retention |
 

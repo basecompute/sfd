@@ -216,6 +216,13 @@ pub async fn setup(
         }
     };
     if let Some(reason) = refusal {
+        // A concurrent setup may have finished and consumed the token since the check above.
+        if reason == "no_token_configured" && setup_complete(&state).await? {
+            return Err(ApiError::conflict(
+                ErrorCode::SetupComplete,
+                "setup is already complete",
+            ));
+        }
         let detail = serde_json::json!({
             "reason": reason,
             "client_ip": ctx.as_ref().map(|c| c.client_ip.to_string()),

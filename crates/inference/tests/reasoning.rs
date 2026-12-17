@@ -253,6 +253,12 @@ async fn live_superfluid_reasoning_models() {
         println!("SKIPPED: nothing listens on 127.0.0.1:8453 (no local Superfluid running)");
         return;
     }
+    if !local_superfluid_serves(&["basecompute/Qwen3-8B", "basecompute/Qwen3.8-27B"]).await {
+        println!(
+            "SKIPPED: the running server does not serve basecompute/Qwen3-8B and basecompute/Qwen3.8-27B"
+        );
+        return;
+    }
     let mut env = Env::new(NetworkMode::LocalOnly).await;
     env.loopback_ports = vec![8453];
     let cfg = |models: &str| {

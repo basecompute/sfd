@@ -4,14 +4,21 @@ version: 1
 description: >-
   IDS alerts as detections. A high-severity Suricata alert, or a Zeek notice of a chosen
   type, is a detection per signature (or notice type) and host, at most one observation per
-  hour; every other alert is a corroborating observation that never becomes a finding on
-  its own (ids-corroboration uses it).
+  hour. Policy-class alerts count only when the rule set rates the signature above
+  informational. Every other alert is a corroborating observation that never becomes a
+  finding on its own (ids-corroboration uses it).
 rules:
   - id: suricata-high-severity-alert
     version: 1
-    description: A Suricata alert of severity 1 (Suricata's highest) on a host.
+    description: >-
+      A Suricata alert of severity 1 (Suricata's highest) on a host. The policy class (file
+      sharing, remote-access tools, executable downloads) also ranks 1 in common rule sets;
+      it counts only when the signature's own `signature_severity` is Minor or higher.
     kinds: [ids.alert]
-    condition: attributes.severity == 1
+    condition: >-
+      attributes.severity == 1 &&
+      (!(has(attributes.category) && attributes.category == 'Potential Corporate Privacy Violation') ||
+      lookup(attributes, ['alert.metadata', 'signature_severity'], []).exists(s, s in ['Minor', 'Major', 'Critical']))
     severity: high
     signal: network-security.ids-alert
     dedupe_key: "{rule_id}:{attributes.signature_id}:{entity.host}"
@@ -21,9 +28,12 @@ rules:
       fields: [attributes.signature_id, attributes.signature, attributes.category, attributes.severity, attributes.action]
   - id: suricata-other-alert
     version: 1
-    description: A Suricata alert of severity 2 or lower; corroboration only.
+    description: A Suricata alert of severity 2 or lower, or an informational policy alert; corroboration only.
     kinds: [ids.alert]
-    condition: attributes.severity >= 2
+    condition: >-
+      attributes.severity >= 2 ||
+      (has(attributes.category) && attributes.category == 'Potential Corporate Privacy Violation' &&
+      !lookup(attributes, ['alert.metadata', 'signature_severity'], []).exists(s, s in ['Minor', 'Major', 'Critical']))
     severity: low
     signal: network-security.ids-alert-corroborating
     dedupe_key: "{rule_id}:{attributes.signature_id}:{entity.host}"

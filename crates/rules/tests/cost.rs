@@ -259,7 +259,8 @@ fn shipped_detectors() -> Vec<(String, Json)> {
 fn worst_case_event(kind: &str, n: usize) -> Ev {
     let s = "x".repeat(64 * 1024 - 100);
     let mut e = ev(&format!("w{n}"), kind, n as i64).attrs(json!({
-        "query": format!("{s}.duckdns.org"),
+        // Different per event: the DNS tunnelling rule counts distinct names.
+        "query": format!("{s}{n}.duckdns.org"),
         "temperature_c": 95.0,
         "memory_used_ratio": 0.99,
         "status": {"code": "error"},

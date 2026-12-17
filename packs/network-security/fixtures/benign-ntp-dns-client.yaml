@@ -1,5 +1,5 @@
 id: benign-ntp-dns-client
-description: "SYNTHETIC. 10.0.0.11 asks four public time servers every 64 s (one answer in five is lost), tries a pool address that never answers every half hour, and queries the resolver every 30 s."
+description: "SYNTHETIC. 10.0.0.11 asks four public time servers every 64 s (one answer in five is lost), tries a pool address that never answers every half hour, queries the resolver every 30 s, and from 03:00 looks up eight long content-delivery names 160 times in ten minutes."
 data: synthetic
 generator: {name: sfd-packs-network-v1, seed: 114, scenario: benign-ntp-dns-client}
 format: raw

@@ -415,6 +415,8 @@ struct Bucket {
     tmax: i64,
     cls: Option<Classification>,
     ev: Vec<EvRef>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    seen: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -628,6 +630,20 @@ impl RuleDetector {
             Some(b) => serde_json::from_slice(&b).map_err(state_err)?,
             None => Bucket::default(),
         };
+        if let Some(field) = &th.distinct {
+            if bucket.fired || bucket.seen.len() >= th.count as usize {
+                return Ok(());
+            }
+            let Some(value) = field.key_component(ev, self.key_ids(rule)) else {
+                c.missing_group_key += 1;
+                return Ok(());
+            };
+            let digest = sha256_hex(value.as_bytes())[..16].to_owned();
+            match bucket.seen.binary_search(&digest) {
+                Ok(_) => return Ok(()),
+                Err(at) => bucket.seen.insert(at, digest),
+            }
+        }
         bucket.n = bucket.n.saturating_add(1);
         if !bucket.fired {
             bucket.tmax = if bucket.n == 1 { t } else { bucket.tmax.max(t) };
@@ -651,6 +667,7 @@ impl RuleDetector {
                     c.late_closed_window += 1;
                 } else {
                     bucket.fired = true;
+                    bucket.seen = Vec::new();
                     let dedupe = rule.dedupe.render(ev, self.key_ids(rule));
                     // The window ends at the latest counted event, never at the (possibly future)
                     // end of the tumbling window.
@@ -875,6 +892,9 @@ impl RuleDetector {
                 "group": group_json,
             }),
         );
+        if let Some(field) = &th.distinct {
+            attributes["threshold"]["distinct"] = json!(field.to_string());
+        }
         Ok(ObservationDraft {
             window,
             entities,
